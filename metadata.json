@@ -1,0 +1,6 @@
+{
+  "name": "孤島餘生 · Castaway Isle",
+  "description": "多人聯機孤島生存與部落繁衍遊戲：選擇性別求生、與夥伴合作對話、結婚成家，並在島嶼人口規則下迎接新生命。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -2,6 +2,68 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fbm2, perlin2 } from './noise';
 import {
+  computeTalentBonuses,
+  createInitialTalentMarket,
+  ensureTalentMarket,
+  generateTalentCandidates,
+  MINISTRY_ORDER,
+  processDailyTalentPayroll,
+  TALENT_DEPARTMENTS,
+  tryPayTalentCostFromTreasuryOrBag,
+} from './talent';
+import {
+  COMMONER_HOUSING_TIERS,
+  computeDailyFarmingReport,
+  computeDailyGrainDemand,
+  consultMemorialWithMinistries,
+  createInitialFeudalState,
+  createMemorialProposal,
+  ensureFeudalState,
+  evaluateMenxiaPolicy,
+  executeMarketTrade,
+  FORTRESS_TIERS,
+  getDailyTaxEstimate,
+  getFeudalGuideSteps,
+  getHousingCapacity,
+  getLedgerSummary,
+  getRoadBonuses,
+  getWorksBuildCostMultiplier,
+  resolveMemorialDecision,
+  respondToRebellion,
+  runFeudalDailySettlement,
+  scaleBuildCost,
+} from './feudal';
+import {
+  buildCabinetBrief,
+  computeRoyalGuardEscortCount,
+  ensureGovernanceExtensions,
+  ensureMinisterPsychology,
+  generateMinisterDialogueReply,
+  isInsideSafeCityZone,
+  rollHarvestForDay,
+  runSpyInvestigation,
+  stepTradeCaravansAndBandits,
+} from './governance';
+import {
+  buildConciseDeptDailySummaries,
+  CANAL_TEMPLATES,
+  computeCustomDeptBonuses,
+  computeMilitarySummary,
+  CUSTOM_DEPT_DUTIES,
+  getCanalAggregateBonuses,
+  getRealPopulationSummary,
+  getTechBonuses,
+  getTopographyAt,
+  isCustomDepartmentUnlocked,
+  MILITARY_UNIT_ORDER,
+  MOUNTAIN_ZONES,
+  parseGeneralDirective,
+  resolveDepartmentRequestEffect,
+  RIVER_PATHS,
+  runRegentMemorialStep,
+  simulateGeneralCampaign,
+} from './systems';
+import {
   analyzeIslandShortages,
   applySurvivalDecay,
   awardSkillXp,
@@ -17,6 +79,7 @@ import {
   canUpgradeSlaveToSeniorOverseer,
   checkBabyEligibility,
   checkEraAdvancement,
+  CITY_TEMPLATES,
   clampToWalkableIsland,
   classifyAiProviderError,
   computeIslandDefensePower,
@@ -34,6 +97,7 @@ import {
   ERA_DEFINITIONS,
   ERA_ORDER,
   extractJsonObject,
+  FRONTIER_REGIONS,
   getBiomeAt,
   getDayPhase,
   getEnvironmentModifiers,
@@ -48,6 +112,7 @@ import {
   ISLAND_RADIUS_Y,
   isFreshDefaultIsland,
   isNewPlayerEligibleForOfficer,
+  LAND_BRIDGES,
   OUTPOST_TEMPLATES,
   resolveNavalExpedition,
   restoreIslandSnapshot,
@@ -56,6 +121,14 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from './rules';
+import {
+  clampPalaceRoomPoint,
+  getPalaceRoomBlocker,
+  getPalaceRoomZoom,
+  PALACE_3D_PILOT_IDS,
+  PALACE_ROOM_SPEC_MAP,
+  PALACE_ROOM_SPECS,
+} from '../game/palaceLayout';
 
 test('population join role rule: <= 30 joins as adult, > 30 joins as baby (BB)', () => {
   assert.equal(getJoinRoleForPopulation(0), 'adult');
@@ -119,8 +192,8 @@ test('baby eligibility requires > 10 and <= 30 population, opposite-sex marriage
 });
 
 test('Perlin noise generator is deterministic, bounded, and produces 9 biomes including snow, desert, and marsh', () => {
-  assert.equal(WORLD_WIDTH, 7600);
-  assert.equal(WORLD_HEIGHT, 5600);
+  assert.equal(WORLD_WIDTH, 12800);
+  assert.equal(WORLD_HEIGHT, 9200);
   assert.equal(perlin2(1.23, 4.56, 101), perlin2(1.23, 4.56, 101));
   const f1 = fbm2(2.5, -1.7, 202, 3);
   assert.ok(f1 >= -1 && f1 <= 1);
@@ -625,7 +698,942 @@ test('extractJsonObject strips markdown fences and OpenRouter errors classify cl
   assert.ok(timeoutErr.message.includes('逾時'));
 });
 
+test('talent market generates candidates, supports dual-currency hiring, stacks real bonuses, and never auto-fires on unpaid payroll', () => {
+  const candidates = generateTalentCandidates(11, 0, 'feudal', 6);
+  assert.equal(candidates.length, 6);
+  const depts = new Set(candidates.map((c) => c.department));
+  assert.equal(depts.size, 6);
 
+  const island = createInitialIslandState('talent_test', '人才測試島');
+  island.day = 11;
+  island.civilization.era = 'feudal';
+  island.civilization.slaves = 10;
+  island.civilization.treasury = { wood: 500, stone: 300, iron: 200, coal: 0, gold: 0, food: 600, water: 200 };
+
+  // Dual-currency fallback: 0 gold, pays cleanly with food+wood
+  const paidSupplies = tryPayTalentCostFromTreasuryOrBag(island.civilization.treasury, null, {
+    gold: 3,
+    food: 120,
+    wood: 80,
+  });
+  assert.equal(paidSupplies.ok, true);
+  assert.equal(paidSupplies.paidMode, 'supplies');
+  assert.equal(island.civilization.treasury.food, 480);
+  assert.equal(island.civilization.treasury.wood, 420);
+
+  // Director bonuses stack cleanly on top of officer + overseer bonuses
+  const market = createInitialTalentMarket(11, 'feudal');
+  const agriDir = {
+    ...candidates[0],
+    id: 'tal-agri-1',
+    department: 'agriculture' as const,
+    stars: 4 as const,
+    rank: 'clerk' as const,
+    loyalty: 85,
+    sick: false,
+    bonusPct: 40,
+    dailySalaryGold: 2,
+    dailySalaryFood: 40,
+    assignedDepartment: 'agriculture' as const,
+  };
+  const milDir = {
+    ...candidates[1],
+    id: 'tal-mil-1',
+    department: 'military' as const,
+    stars: 3 as const,
+    rank: 'clerk' as const,
+    loyalty: 85,
+    sick: false,
+    bonusPct: 30,
+    dailySalaryGold: 1,
+    dailySalaryFood: 25,
+    assignedDepartment: 'military' as const,
+  };
+  market.hired = [agriDir, milDir];
+  market.directors = { agriculture: agriDir.id, military: milDir.id };
+  island.civilization.talentMarket = market;
+
+  const baseDefense = computeIslandDefensePower({
+    ...island,
+    civilization: { ...island.civilization, talentMarket: undefined },
+  });
+  const boostedDefense = computeIslandDefensePower(island);
+  assert.ok(boostedDefense > baseDefense);
+
+  const bonuses = computeTalentBonuses(market);
+  assert.equal(bonuses.agriculturePct, 40);
+  assert.equal(bonuses.militaryPct, 30);
+
+  const effBase = computeSlaveEfficiency(10, 'storage', 'breeze', true, 1, 'all');
+  const effBoosted = computeSlaveEfficiency(10, 'storage', 'breeze', true, 1, 'all', bonuses);
+  assert.ok(effBoosted.foodPerCycle > effBase.foodPerCycle);
+  assert.ok(effBoosted.talentBonusNote?.includes('農業+40%'));
+
+  // Non-destructive payroll: broke treasury warns & increments unpaidDays WITHOUT firing anyone
+  const emptyTreasury = { wood: 0, stone: 0, iron: 0, coal: 0, gold: 0, food: 0, water: 0 };
+  const payroll = processDailyTalentPayroll(market, emptyTreasury, null, 12);
+  assert.equal(payroll.unpaidNames.length, 2);
+  assert.ok(payroll.warning?.includes('不會自動解僱'));
+  assert.equal(market.hired.length, 2);
+  assert.equal(market.hired[0].unpaidDays, 1);
+
+  // ensureTalentMarket migrates older saves safely without touching existing fields
+  const legacyIsland = { day: 11, civilization: { ...island.civilization, talentMarket: undefined } };
+  const migrated = ensureTalentMarket(legacyIsland);
+  assert.equal(migrated.candidates.length, 8);
+  assert.equal(legacyIsland.civilization.slaves, 10);
+});
+
+test('feudal dynamic market floats prices on sell/buy and logs to central ledger', () => {
+  const feudal = createInitialFeudalState(13);
+  const treasury = { wood: 1000, stone: 300, iron: 500, coal: 0, gold: 5, food: 1000, water: 1000 };
+  const initialWoodPrice = feudal.market.wood.price;
+
+  const sellRes = executeMarketTrade(feudal, treasury, 'wood', 'sell', 200, 13, 0);
+  assert.equal(sellRes.ok, true);
+  assert.ok(sellRes.goldDelta > 0);
+  assert.ok(feudal.market.wood.price < initialWoodPrice);
+  assert.equal(treasury.wood, 800);
+
+  const afterSellPrice = feudal.market.wood.price;
+  const buyRes = executeMarketTrade(feudal, treasury, 'wood', 'buy', 100, 13, 0);
+  assert.equal(buyRes.ok, true);
+  assert.ok(feudal.market.wood.price > afterSellPrice);
+  assert.equal(feudal.ledger.length, 2);
+  const summary = getLedgerSummary(feudal, 13, 1);
+  assert.ok(summary.incomeGold > 0);
+  assert.ok(summary.expenseGold > 0);
+});
+
+test('feudal housing capacity, road bonuses, and wall/army defense scaling', () => {
+  const island = createInitialIslandState('feudal-test', '封建測試島');
+  const feudal = createInitialFeudalState(13);
+  island.civilization.feudal = feudal;
+
+  const baseCap = getHousingCapacity(feudal.housing);
+  assert.equal(baseCap.commonerCap, 24);
+  assert.equal(baseCap.officialCap, 2);
+
+  feudal.housing.commonerLevel = 2;
+  feudal.housing.commonerCount = 3;
+  assert.equal(getHousingCapacity(feudal.housing).commonerCap, 60);
+
+  const baseRoad = getRoadBonuses(feudal.roads);
+  assert.equal(baseRoad.speedMult, 1);
+  feudal.roads.level = 2;
+  const stoneRoad = getRoadBonuses(feudal.roads);
+  assert.ok(stoneRoad.speedMult > 1.1);
+  assert.equal(stoneRoad.tradeBonusPct, 12);
+  assert.equal(stoneRoad.taxBonusPct, 8);
+
+  const baseDef = computeIslandDefensePower(island);
+  feudal.order.wallLevel = 2;
+  feudal.order.armyCount = 6;
+  const fortifiedDef = computeIslandDefensePower(island);
+  assert.ok(fortifiedDef > baseDef + 50);
+
+  feudal.riotActive = true;
+  const riotDef = computeIslandDefensePower(island);
+  assert.ok(riotDef < fortifiedDef);
+});
+
+test('feudal daily settlement collects tax, pays salaries, and triggers corruption/flight/riot consequences', () => {
+  const island = createInitialIslandState('feudal-settle', '稅薪測試島');
+  island.day = 14;
+  island.civilization.era = 'feudal';
+  island.civilization.treasury = { wood: 1000, stone: 300, iron: 500, coal: 0, gold: 20, food: 1200, water: 1200 };
+  const feudal = createInitialFeudalState(13);
+  island.civilization.feudal = feudal;
+  const market = createInitialTalentMarket(13, 'feudal');
+  const cand = {
+    ...generateTalentCandidates(13, 0, 'feudal', 1)[0],
+    loyalty: 80,
+    age: 35,
+    health: 95,
+    sick: false,
+    rank: 'clerk' as const,
+    dailySalaryGold: 2,
+    dailySalaryFood: 10,
+  };
+  market.hired = [cand];
+  market.directors = { [cand.department]: cand.id };
+  island.civilization.talentMarket = market;
+
+  const taxEst = getDailyTaxEstimate(feudal);
+  const res = runFeudalDailySettlement(island, feudal, market);
+  assert.equal(res.taxGold, taxEst.goldTax);
+  assert.equal(res.salaryGoldPaid, 2);
+  // Aging bug fixed: +1 yr only on days divisible by 6 (Day 14 stays 35!)
+  assert.equal(cand.age, 35);
+  assert.ok(feudal.ledger.some((l) => l.category === 'tax'));
+  assert.ok(feudal.ledger.some((l) => l.category === 'salary'));
+
+  // Force unpaid payroll + low loyalty -> corruption embezzlement & loyalty drop
+  island.civilization.treasury.gold = 0;
+  island.civilization.treasury.food = 0;
+  cand.dailySalaryGold = 999;
+  cand.dailySalaryFood = 999;
+  cand.loyalty = 40;
+  const unpaidRes = runFeudalDailySettlement(island, feudal, market);
+  assert.equal(unpaidRes.unpaidNames.length, 1);
+  assert.ok(unpaidRes.corruptedGold > 0);
+  assert.ok((cand.loyalty ?? 100) < 40);
+  assert.ok(feudal.ledger.some((l) => l.category === 'corruption'));
+
+  // Slowdown applies when loyalty < 45
+  const slowedBonuses = computeTalentBonuses(market);
+  assert.ok(Object.values(slowedBonuses).every((v) => typeof v !== 'number' || v < 60));
+
+  // Force extreme high tax + low mood -> flight & riot
+  feudal.taxRate = 'high';
+  feudal.order.publicOrder = 20;
+  for (const g of feudal.population) g.mood = 20;
+  const riotRes = runFeudalDailySettlement(island, feudal, market);
+  assert.equal(riotRes.riotTriggered, true);
+  assert.ok(riotRes.fledCount > 0);
+  assert.equal(feudal.riotActive, true);
+
+  const steps = getFeudalGuideSteps(island);
+  assert.equal(steps.length, 6);
+});
+
+test('Three Provinces, Chancellor coordination, Six Ministries, and Shen Feng preservation', () => {
+  assert.equal(MINISTRY_ORDER.length, 6);
+  assert.equal(TALENT_DEPARTMENTS.agriculture.parentMinistry, 'revenue');
+
+  // Construct an island resembling Day 18 main save with Shen Feng in agriculture (+65%)
+  const island = createInitialIslandState('court-test', '六部三省測試島');
+  island.day = 18;
+  island.civilization.era = 'feudal';
+  island.civilization.slaves = 48;
+  island.civilization.treasury = { wood: 7818, stone: 266, iron: 13372, coal: 0, gold: 25, food: 46875, water: 29815 };
+
+  const feudal = createInitialFeudalState(18);
+  feudal.housing.commonerCount = 3;
+  island.civilization.feudal = feudal;
+
+  const shenFeng = {
+    id: 'tal-d15-r0-2-agriculture',
+    name: '沈豐',
+    title: '尚書 · 農業',
+    avatar: '🌾',
+    department: 'agriculture' as const,
+    stars: 4 as const,
+    rarity: 'epic' as const,
+    rank: 'minister' as const,
+    loyalty: 100,
+    age: 34,
+    health: 98,
+    sick: false,
+    heirId: 'tal-d15-r0-2-agriculture',
+    stats: { farming: 92, crafting: 60, combat: 40, command: 85 },
+    autoSkillLabel: '司農屯墾',
+    bonusPct: 42,
+    hireCostGold: 2,
+    hireCostFood: 55,
+    hireCostWood: 40,
+    dailySalaryGold: 2,
+    dailySalaryFood: 45,
+    hiredDay: 15,
+    assignedDepartment: 'agriculture' as const,
+    unpaidDays: 0,
+    bio: '原存檔司農司主管',
+  };
+
+  const market = createInitialTalentMarket(18, 'feudal');
+  market.hired = [shenFeng];
+  market.directors = { agriculture: shenFeng.id };
+  island.civilization.talentMarket = market;
+
+  // Non-destructive top-up keeps Shen Feng intact and adds Court candidates
+  const ensuredMarket = ensureTalentMarket(island);
+  assert.equal(ensuredMarket.directors.agriculture, shenFeng.id);
+  assert.equal(ensuredMarket.hired[0].name, '沈豐');
+
+  // Vacant Chancellor yields 0.85 coordination penalty on Six Ministries, while Shen Feng stays +65%
+  const vacantBonuses = computeTalentBonuses(ensuredMarket);
+  assert.equal(vacantBonuses.chancellorActive, false);
+  assert.equal(vacantBonuses.chancellorCoordMult, 0.85);
+  assert.equal(vacantBonuses.agriculturePct, 65);
+
+  // Appointing a Chancellor + Six Ministry Ministers lifts coordination & ministry outputs
+  const chancellor = {
+    ...shenFeng,
+    id: 'tal-chancellor-1',
+    name: '諸葛策',
+    department: 'chancellor' as const,
+    assignedDepartment: 'chancellor' as const,
+    bonusPct: 30,
+    loyalty: 92,
+  };
+  const worksMin = {
+    ...shenFeng,
+    id: 'tal-works-1',
+    name: '魯班石',
+    department: 'works' as const,
+    assignedDepartment: 'works' as const,
+    bonusPct: 40,
+    loyalty: 90,
+  };
+  const warMin = {
+    ...shenFeng,
+    id: 'tal-war-1',
+    name: '岳飛將',
+    department: 'war' as const,
+    assignedDepartment: 'war' as const,
+    bonusPct: 40,
+    loyalty: 90,
+  };
+  const revenueMin = {
+    ...shenFeng,
+    id: 'tal-rev-1',
+    name: '桑弘羊',
+    department: 'revenue' as const,
+    assignedDepartment: 'revenue' as const,
+    bonusPct: 40,
+    loyalty: 90,
+  };
+  ensuredMarket.hired.push(chancellor, worksMin, warMin, revenueMin);
+  ensuredMarket.directors.chancellor = chancellor.id;
+  ensuredMarket.directors.works = worksMin.id;
+  ensuredMarket.directors.war = warMin.id;
+  ensuredMarket.directors.revenue = revenueMin.id;
+
+  const activeBonuses = computeTalentBonuses(ensuredMarket);
+  assert.equal(activeBonuses.chancellorActive, true);
+  assert.ok(activeBonuses.chancellorCoordMult > 1.2);
+  assert.equal(activeBonuses.agriculturePct, 65);
+  assert.ok(activeBonuses.worksPct > 40);
+  assert.ok(activeBonuses.warPct > 40);
+  assert.ok(activeBonuses.revenuePct > 40);
+
+  // Works cost discount & Defense boost scale with real numbers
+  const govState = ensureFeudalState(island);
+  govState.government!.provinces.zhongshuDraft = 'great_works';
+  govState.government!.provinces.menxiaStatus = 'approved';
+  const worksMult = getWorksBuildCostMultiplier(govState, activeBonuses.worksPct);
+  assert.ok(worksMult < 0.85);
+  assert.ok(scaleBuildCost(100, worksMult) < 85);
+
+  const defBase = computeIslandDefensePower({
+    ...island,
+    civilization: { ...island.civilization, talentMarket: undefined },
+  });
+  govState.government!.armyDrillBonus = 15;
+  govState.government!.provinces.zhongshuDraft = 'martial_wall';
+  const defWithWarMinistry = computeIslandDefensePower(island);
+  assert.ok(defWithWarMinistry > defBase + 20);
+
+  // Three Provinces Menxia policy review approves & applies draft
+  govState.government!.provinces.zhongshuDraft = 'rites_edu';
+  const menxia = evaluateMenxiaPolicy(govState, ensuredMarket);
+  assert.equal(menxia.status, 'approved');
+  assert.equal(govState.government!.provinces.zhongshuDraft, 'rites_edu');
+
+  // Tax boost from Revenue Ministry + Daily Settlement produces Chancellor & Ministry logs
+  const baseTax = getDailyTaxEstimate(govState, 0);
+  const boostedTax = getDailyTaxEstimate(govState, activeBonuses.revenuePct);
+  assert.ok(boostedTax.goldTax >= baseTax.goldTax);
+  assert.ok(boostedTax.foodTax > baseTax.foodTax);
+
+  runFeudalDailySettlement(island, govState, ensuredMarket);
+  assert.ok((govState.government?.chancellorReports.length ?? 0) > 0);
+  assert.ok(Boolean(govState.government?.ministryLogs.works));
+});
+
+test('Feudal memorial consultation and approval execute real conscription, treasury, ration, and farming shifts', () => {
+  const island = createInitialIslandState('memorial-test', '奏摺議論測試島');
+  island.day = 19;
+  island.civilization.era = 'feudal';
+  island.civilization.slaves = 48;
+  island.civilization.treasury = {
+    wood: 8768,
+    stone: 266,
+    iron: 15063,
+    coal: 0,
+    gold: 15,
+    food: 54881,
+    water: 33565,
+  };
+  const feudal = createInitialFeudalState(19);
+  island.civilization.feudal = feudal;
+  const market = ensureTalentMarket(island);
+
+  const mem = createMemorialProposal(island, feudal, market, 'expand_army');
+  feudal.government!.memorials!.unshift(mem);
+
+  // Consult Treasury + 4 Ministries before approval
+  const consulted = consultMemorialWithMinistries(island, feudal, market, mem.id);
+  assert.ok(consulted);
+  assert.equal(consulted.status, 'debated');
+  assert.ok(consulted.consultedTreasury);
+  assert.equal(consulted.opinions.length, 4);
+  const warOpinion = consulted.opinions.find((o) => o.department === 'war');
+  const agriOpinion = consulted.opinions.find((o) => o.department === 'agriculture');
+  const revOpinion = consulted.opinions.find((o) => o.department === 'revenue');
+  const worksOpinion = consulted.opinions.find((o) => o.department === 'works');
+  assert.ok(warOpinion && agriOpinion && revOpinion && worksOpinion);
+  assert.equal(warOpinion.stance, 'support');
+
+  // Rejecting a secondary proposal keeps treasury and headcount untouched
+  const draftExtra = createMemorialProposal(island, feudal, market, 'build_fortress');
+  feudal.government!.memorials!.push(draftExtra);
+  const goldBeforeReject = island.civilization.treasury.gold;
+  const rejectRes = resolveMemorialDecision(island, feudal, market, draftExtra.id, 'reject');
+  assert.equal(rejectRes.ok, true);
+  assert.equal(draftExtra.status, 'rejected');
+  assert.equal(island.civilization.treasury.gold, goldBeforeReject);
+
+  // Approving expand_army shifts farmers -> guards, raises military rations, reduces farmland grain
+  const farmersBefore = feudal.population.find((g) => g.id === 'farmers')!.count;
+  const armyBefore = feudal.order.armyCount;
+  const farmGrainBefore = computeDailyFarmingReport(feudal, 0).farmlandGrain;
+  const demandBefore = computeDailyGrainDemand(feudal);
+  const defBefore = computeIslandDefensePower(island);
+
+  const approveRes = resolveMemorialDecision(island, feudal, market, mem.id, 'approve');
+  assert.equal(approveRes.ok, true);
+  assert.equal(mem.status, 'approved');
+  assert.equal(island.civilization.treasury.gold, 15 - mem.costGold);
+  assert.equal(island.civilization.treasury.iron, 15063 - mem.costIron);
+  assert.equal(island.civilization.treasury.food, 54881 - mem.costFood);
+
+  const farmersAfter = feudal.population.find((g) => g.id === 'farmers')!.count;
+  assert.equal(farmersAfter, farmersBefore - 4);
+  assert.equal(feudal.order.armyCount, armyBefore + 4);
+  assert.equal(feudal.order.conscriptedFromFarms, 4);
+
+  const farmGrainAfter = computeDailyFarmingReport(feudal, 0).farmlandGrain;
+  assert.ok(farmGrainAfter < farmGrainBefore);
+  const demandAfter = computeDailyGrainDemand(feudal);
+  assert.equal(demandAfter.militaryRationDemand, demandBefore.militaryRationDemand + 12);
+  assert.ok(computeIslandDefensePower(island) > defBefore);
+});
+
+test('Grain deficit causes real starvation casualties and high tax triggers active rebellion with 3 interactive resolutions', () => {
+  // 1) Grain deficit scenario
+  const starveIsland = createInitialIslandState('starve-test', '斷糧測試島');
+  starveIsland.day = 20;
+  starveIsland.civilization.era = 'feudal';
+  starveIsland.civilization.treasury = { wood: 100, stone: 50, iron: 50, coal: 0, gold: 0, food: 0, water: 500 };
+  const starveFeudal = createInitialFeudalState(19);
+  starveFeudal.farming = {
+    farmlandCount: 0,
+    farmlandLevel: 1,
+    pigFarmCount: 0,
+    chickenFarmCount: 0,
+    cattleRanchCount: 0,
+    lastFeedDay: 0,
+  };
+  starveIsland.civilization.feudal = starveFeudal;
+  const market = ensureTalentMarket(starveIsland);
+
+  const popBefore = starveFeudal.population.reduce((s, g) => s + g.count, 0);
+  const report = runFeudalDailySettlement(starveIsland, starveFeudal, market);
+  const popAfter = starveFeudal.population.reduce((s, g) => s + g.count, 0);
+  assert.ok(report.fledCount > 0);
+  assert.ok(starveFeudal.lastPopulationReport);
+  assert.ok(starveFeudal.lastPopulationReport.dailyGrainDemand > starveFeudal.lastPopulationReport.dailyGrainProduced);
+  assert.ok(starveFeudal.lastPopulationReport.starvedCount > 0);
+  assert.ok(starveFeudal.lastPopulationReport.sickCount > 0);
+  assert.ok(popAfter < popBefore);
+
+  // 2) High tax consecutive days trigger real rebellion + -25% defense penalty
+  const rebIsland = createInitialIslandState('rebellion-test', '高稅造反測試島');
+  rebIsland.day = 21;
+  rebIsland.civilization.era = 'feudal';
+  rebIsland.civilization.treasury = { wood: 500, stone: 200, iron: 200, coal: 0, gold: 20, food: 2000, water: 2000 };
+  const rebFeudal = createInitialFeudalState(18);
+  rebFeudal.taxRate = 'high';
+  rebFeudal.highTaxDays = 2;
+  rebFeudal.order.armyCount = 6;
+  rebFeudal.population = rebFeudal.population.map((g) => ({ ...g, mood: 34 }));
+  rebIsland.civilization.feudal = rebFeudal;
+
+  const defNormal = computeIslandDefensePower(rebIsland);
+  const rebReport = runFeudalDailySettlement(rebIsland, rebFeudal, ensureTalentMarket(rebIsland));
+  assert.equal(rebFeudal.highTaxDays, 3);
+  assert.ok(rebFeudal.activeRebellion);
+  assert.equal(rebReport.riotTriggered, true);
+  assert.ok((rebFeudal.activeRebellion?.lostFood ?? 0) >= 60);
+  const defDuringRebellion = computeIslandDefensePower(rebIsland);
+  assert.ok(defDuringRebellion < defNormal);
+
+  // Resolve rebellion via lower_tax, granary_relief, and military_suppress
+  const resLower = respondToRebellion(rebIsland, rebFeudal, 'lower_tax');
+  assert.equal(resLower.ok, true);
+  assert.equal(rebFeudal.activeRebellion, null);
+  assert.equal(rebFeudal.taxRate, 'low');
+
+  // Re-trigger to verify granary_relief and military_suppress paths
+  rebFeudal.activeRebellion = {
+    id: 'reb-test-22',
+    triggeredDay: 22,
+    reason: '賦稅過重引發民變',
+    lostFood: 100,
+    defensePenaltyPct: 25,
+    rebelStrength: 45,
+  };
+  const foodBeforeRelief = rebIsland.civilization.treasury.food;
+  const resRelief = respondToRebellion(rebIsland, rebFeudal, 'granary_relief');
+  assert.equal(resRelief.ok, true);
+  assert.equal(rebIsland.civilization.treasury.food, foodBeforeRelief - 200);
+  assert.equal(rebFeudal.activeRebellion, null);
+
+  rebFeudal.activeRebellion = {
+    id: 'reb-test-23',
+    triggeredDay: 23,
+    reason: '民怨沸騰聚眾抗稅',
+    lostFood: 80,
+    defensePenaltyPct: 25,
+    rebelStrength: 50,
+  };
+  const armyBeforeSuppress = rebFeudal.order.armyCount;
+  const resSuppress = respondToRebellion(rebIsland, rebFeudal, 'military_suppress');
+  assert.equal(resSuppress.ok, true);
+  assert.ok(rebFeudal.order.armyCount < armyBeforeSuppress);
+  assert.equal(rebFeudal.activeRebellion, null);
+});
+
+test('Expanded world continents, land bridges, Lv.4 commoner housing, cities, fortresses, and livestock farming work end-to-end', () => {
+  // Walkable frontier regions & connecting bridges
+  assert.equal(FRONTIER_REGIONS.length, 3);
+  assert.equal(LAND_BRIDGES.length, 3);
+  for (const reg of FRONTIER_REGIONS) {
+    assert.notEqual(getTerrainAt(reg.x, reg.y), 'deep_sea');
+    const landed = clampToWalkableIsland(reg.x, reg.y, false);
+    assert.equal(landed.x, reg.x);
+    assert.equal(landed.y, reg.y);
+  }
+  for (const br of LAND_BRIDGES) {
+    const midX = Math.round((br.xMin + br.xMax) / 2);
+    const midY = Math.round((br.yMin + br.yMax) / 2);
+    const onBridge = clampToWalkableIsland(midX, midY, false);
+    assert.ok(Math.hypot(onBridge.x - midX, onBridge.y - midY) < 40);
+  }
+  for (const tpl of CITY_TEMPLATES) {
+    assert.notEqual(getTerrainAt(tpl.x, tpl.y), 'deep_sea');
+  }
+
+  // Lv.4 commoner housing tier ('民居大院') raises capacity
+  assert.equal(COMMONER_HOUSING_TIERS.length, 5);
+  assert.equal(COMMONER_HOUSING_TIERS[4].name, '民居大院');
+  const feudal = createInitialFeudalState(19);
+  feudal.housing.commonerLevel = 4;
+  feudal.housing.commonerCount = 2;
+  assert.ok(getHousingCapacity(feudal.housing).commonerCap >= 48 * 2);
+
+  // Livestock + farmland production scales with cattle ranch (+12%/ranch) & farmer loss drops output
+  const baseFarm = computeDailyFarmingReport(feudal, 0);
+  feudal.farming!.pigFarmCount = 2;
+  feudal.farming!.chickenFarmCount = 2;
+  feudal.farming!.cattleRanchCount = 2;
+  const boostedFarm = computeDailyFarmingReport(feudal, 20);
+  assert.ok(boostedFarm.pigGrain > 0);
+  assert.ok(boostedFarm.chickenGrain > 0);
+  assert.ok(boostedFarm.cattleGrain > 0);
+  assert.ok(boostedFarm.farmlandGrain > baseFarm.farmlandGrain);
+
+  // Fortress tiers add real island defense power
+  const island = createInitialIslandState('empire-test', '開疆拓土測試島');
+  island.civilization.era = 'feudal';
+  island.civilization.feudal = feudal;
+  const defNoFort = computeIslandDefensePower(island);
+  feudal.fortresses = [
+    {
+      id: 'fort-1',
+      name: '青州哨堡',
+      cityId: 'city-qingzhou',
+      x: 8200,
+      y: 2800,
+      level: 2,
+      garrison: 6,
+      garrisonCap: FORTRESS_TIERS[1].garrisonCap,
+      defenseBonus: FORTRESS_TIERS[1].defenseBonus,
+      builtDay: 19,
+    },
+  ];
+  const defWithFort = computeIslandDefensePower(island);
+  assert.ok(defWithFort >= defNoFort + FORTRESS_TIERS[1].defenseBonus);
+});
+
+test('Systems D-J: distinct military units, productivity techs, real terrain/canals, custom depts, regency lock, autonomous generals, 1M population, and Day-20 migration', () => {
+  // 1) System D: 6 distinct military units with differing costs, food, combat, naval & siege stats
+  assert.equal(MILITARY_UNIT_ORDER.length, 6);
+  const feudal = createInitialFeudalState(20);
+  feudal.militaryUnits = { infantry: 2, archer: 2, cavalry: 1, naval: 1, siege: 1, guard: 4 };
+  const milSum = computeMilitarySummary(feudal, 0);
+  assert.equal(milSum.totalUnits, 11);
+  assert.equal(milSum.realSoldiers, 11 * 500);
+  assert.ok(milSum.navalPower > 0);
+  assert.ok(milSum.siegePower > 0);
+  assert.ok(milSum.dailyGrainDemand > 20);
+
+  // 2) System E: Productivity techs directly boost farming, discount build costs, and save grain
+  const baseFarm = computeDailyFarmingReport(feudal, 0).totalDailyGrain;
+  const baseCostMult = getWorksBuildCostMultiplier(feudal, 0);
+  const baseGrain = computeDailyGrainDemand(feudal).totalDemand;
+  feudal.techLevels = {
+    agri_tech: 2,
+    mining_tech: 2,
+    build_tech: 2,
+    cooking_tech: 2,
+    transport_tech: 2,
+    admin_tech: 1,
+    military_tech: 1,
+  };
+  const techBonuses = getTechBonuses(feudal.techLevels);
+  assert.equal(techBonuses.farmingPct, 36);
+  assert.ok(computeDailyFarmingReport(feudal, 0).totalDailyGrain > baseFarm);
+  assert.ok(getWorksBuildCostMultiplier(feudal, 0) < baseCostMult);
+  assert.ok(computeDailyGrainDemand(feudal).totalDemand < baseGrain);
+
+  // 3) System F: Mountains block movement, hills slow movement, rivers & canals boost farm/trade/speed
+  const mt = MOUNTAIN_ZONES[0];
+  const mtTopo = getTopographyAt(mt.x, mt.y, [], 'grass');
+  assert.equal(mtTopo.kind, 'mountain');
+  assert.equal(mtTopo.blocked, true);
+  const clamped = clampToWalkableIsland(mt.x, mt.y, false);
+  assert.notEqual(getTopographyAt(clamped.x, clamped.y, [], 'grass').kind, 'mountain');
+
+  const rivPt = RIVER_PATHS[0].points[1];
+  const rivTopo = getTopographyAt(rivPt.x, rivPt.y, [], 'grass');
+  assert.equal(rivTopo.kind, 'river');
+  assert.ok(rivTopo.farmBonusPct > 15 && rivTopo.tradeBonusPct > 10);
+
+  const canalTpl = CANAL_TEMPLATES[0];
+  feudal.canals = [
+    {
+      id: canalTpl.id,
+      name: canalTpl.name,
+      fromX: canalTpl.fromX,
+      fromY: canalTpl.fromY,
+      toX: canalTpl.toX,
+      toY: canalTpl.toY,
+      builtDay: 20,
+      farmBonusPct: canalTpl.farmBonusPct,
+      tradeBonusPct: canalTpl.tradeBonusPct,
+      speedBonusPct: canalTpl.speedBonusPct,
+    },
+  ];
+  assert.ok(getCanalAggregateBonuses(feudal.canals).farmBonusPct >= 20);
+  const canalMidTopo = getTopographyAt(
+    (canalTpl.fromX + canalTpl.toX) / 2,
+    (canalTpl.fromY + canalTpl.toY) / 2,
+    feudal.canals,
+    'grass'
+  );
+  assert.equal(canalMidTopo.kind, 'canal');
+  assert.ok(canalMidTopo.moveMult > 1.1);
+
+  // 4) System G & J: Department requests, custom departments, concise summaries & 1,000,000 population scale
+  const island = createInitialIslandState('sys-dj-test', '七系統測試島');
+  island.day = 20;
+  island.civilization.era = 'feudal';
+  island.civilization.treasury = { wood: 8000, stone: 4000, iron: 4000, coal: 200, gold: 100, food: 20000, water: 10000 };
+  island.civilization.feudal = feudal;
+  const market = ensureTalentMarket(island);
+  assert.equal(isCustomDepartmentUnlocked(island).unlocked, true);
+
+  feudal.customDepartments = [
+    {
+      id: 'cdept-silk',
+      name: '江南織造署',
+      directorTalentId: market.hired[0]?.id ?? null,
+      directorName: '沈豐',
+      staffCount: 20,
+      dailySalaryGold: 1,
+      dailySalaryFood: 40,
+      dutyKind: 'commerce',
+      bonusPct: CUSTOM_DEPT_DUTIES.commerce.bonusPer10StaffPct * 2,
+      createdDay: 20,
+      lastSummary: '運作正常',
+    },
+  ];
+  assert.equal(computeCustomDeptBonuses(feudal.customDepartments).commercePct, 10);
+  assert.ok(getDailyTaxEstimate(feudal, 0).goldTax > 0);
+  const reqRes = resolveDepartmentRequestEffect(island, feudal, 'upgrade_road');
+  assert.ok(reqRes.includes('道路升級'));
+
+  // Population scaling: 1:1 official, 1:1000 commoner, 1:500 soldier, expandable past 1,000,000
+  feudal.urbanCharterLevel = 7;
+  feudal.urbanSettlerUnits = 980;
+  const popScaled = getRealPopulationSummary(island, feudal);
+  assert.ok(popScaled.realTotalPopulation >= 1_000_000);
+  assert.ok(buildConciseDeptDailySummaries(island, feudal, market).length >= 4);
+
+  // 5) System H: Regency memorial execution & low-loyalty embezzlement vs high-loyalty prudent governance
+  const faithfulRegent = {
+    id: 'tal-faithful',
+    name: '張居正',
+    avatar: '📜',
+    title: '首輔宰相',
+    department: 'chancellor' as const,
+    rarity: 'epic' as const,
+    stars: 5 as const,
+    rank: 'minister' as const,
+    loyalty: 95,
+    bonusPct: 45,
+    autoSkillLabel: '統籌六部',
+    stats: { chancellor: 92, revenue: 85, personnel: 90 },
+    hireCostGold: 2,
+    hireCostFood: 20,
+    hireCostWood: 0,
+    dailySalaryGold: 1,
+    dailySalaryFood: 8,
+  };
+  const corruptRegent = {
+    id: 'tal-corrupt',
+    name: '嚴嵩',
+    avatar: '🐍',
+    title: '權相',
+    department: 'revenue' as const,
+    rarity: 'common' as const,
+    stars: 3 as const,
+    rank: 'clerk' as const,
+    loyalty: 35,
+    bonusPct: 18,
+    autoSkillLabel: '聚斂',
+    stats: { revenue: 60, chancellor: 50 },
+    hireCostGold: 1,
+    hireCostFood: 10,
+    hireCostWood: 0,
+    dailySalaryGold: 1,
+    dailySalaryFood: 5,
+  };
+  market.hired = [faithfulRegent, corruptRegent];
+  feudal.regency = {
+    authorityHolder: 'regent',
+    regentTalentId: corruptRegent.id,
+    regentName: corruptRegent.name,
+    regentLoyalty: 35,
+    regentAbility: 55,
+    delegatedDay: 20,
+    returnedDay: null,
+    inPersonalExpedition: true,
+    expeditionTargetId: 'outpost-1',
+    expeditionTargetName: '北礁島',
+    logs: [],
+  };
+  const goldBeforeEmbezzle = island.civilization.treasury.gold;
+  const corruptLogs = runRegentMemorialStep(island, feudal, market, resolveMemorialDecision, createMemorialProposal);
+  assert.ok(corruptLogs.some((l) => l.decision === 'embezzled'));
+  assert.ok(island.civilization.treasury.gold < goldBeforeEmbezzle);
+
+  // 6) System I: Conversational command parsing & autonomous general campaign
+  assert.equal(parseGeneralDirective('寡不敵眾就撤退'), 'retreat_if_outnumbered');
+  assert.equal(parseGeneralDirective('守住要塞'), 'hold_fortress');
+  assert.equal(parseGeneralDirective(''), 'full_autonomy');
+
+  const retreatCampaign = simulateGeneralCampaign({
+    island,
+    feudal,
+    general: faithfulRegent,
+    targetId: 'outpost-hard',
+    targetName: '重防海堡',
+    enemyStrength: 500,
+    isIslandAssault: true,
+    commandText: '寡不敵眾就撤退',
+    unitsCommitted: { infantry: 1, archer: 1 },
+  });
+  assert.equal(retreatCampaign.outcome, 'tactical_retreat');
+  assert.ok(retreatCampaign.decisions.length >= 2);
+
+  // 7) Day-20 main snapshot migration preserves Shen Feng, emancipates 48 slaves into citizens, preserves 3 huts, Lv.1 road, and gains 48,000 free taxpayers
+  const day20Fixture = createInitialIslandState('main', '永恆群島');
+  day20Fixture.day = 20;
+  day20Fixture.civilization.era = 'feudal';
+  day20Fixture.civilization.slaves = 48;
+  day20Fixture.civilization.talentMarket!.hired = [
+    {
+      id: 'tal-shenfeng',
+      name: '沈豐',
+      avatar: '🌾',
+      title: '司農司尚書',
+      department: 'agriculture',
+      rarity: 'epic',
+      stars: 5,
+      rank: 'minister',
+      loyalty: 100,
+      bonusPct: 65,
+      autoSkillLabel: '農業+65%',
+      stats: { agriculture: 90, revenue: 72 },
+      hireCostGold: 2,
+      hireCostFood: 20,
+      hireCostWood: 0,
+      dailySalaryGold: 1,
+      dailySalaryFood: 8,
+    },
+  ];
+  day20Fixture.civilization.talentMarket!.directors = { agriculture: 'tal-shenfeng' };
+  const rawDay20Feudal = createInitialFeudalState(20);
+  delete (rawDay20Feudal as Partial<typeof rawDay20Feudal>).militaryUnits;
+  delete (rawDay20Feudal as Partial<typeof rawDay20Feudal>).regency;
+  rawDay20Feudal.housing.commonerCount = 3;
+  rawDay20Feudal.roads.level = 1;
+  rawDay20Feudal.heirId = 'tal-shenfeng';
+  rawDay20Feudal.order.armyCount = 4;
+  day20Fixture.civilization.feudal = rawDay20Feudal;
+
+  const migrated = restoreIslandSnapshot('main', JSON.parse(JSON.stringify(day20Fixture)));
+  assert.ok(migrated);
+  assert.equal(migrated.day, 20);
+  assert.equal(migrated.civilization.slaves, 0);
+  assert.equal(migrated.civilization.feudal?.slaveryAbolished, true);
+  assert.equal(migrated.civilization.feudal?.emancipatedSlavesCount, 48);
+  assert.equal(migrated.civilization.talentMarket?.hired[0]?.name, '沈豐');
+  assert.equal(migrated.civilization.feudal?.housing.commonerCount, 3);
+  assert.equal(migrated.civilization.feudal?.roads.level, 1);
+  assert.equal(migrated.civilization.feudal?.militaryUnits?.guard, 4);
+  assert.equal(migrated.civilization.feudal?.regency?.authorityHolder, 'monarch');
+  const migratedPop = getRealPopulationSummary(migrated, migrated.civilization.feudal!);
+  assert.equal(migratedPop.realTotalPopulation, 74001);
+});
+
+test('Royal guard escorts (2-4), city night safety, harvest disasters, caravans/bandits, cabinet, dialogue & spy agency', () => {
+  const island = createInitialIslandState('gov-test', '治理測試島');
+  island.day = 32;
+  island.civilization.era = 'feudal';
+  island.civilization.treasury = { wood: 2000, stone: 300, iron: 500, coal: 0, gold: 40, food: 3000, water: 3000 };
+  const feudal = createInitialFeudalState(32);
+  feudal.cities = [
+    {
+      id: 'west_oasis',
+      templateId: 'city_west_oasis',
+      name: '西境綠洲鎮',
+      regionLabel: '西方沙漠綠洲',
+      x: 2150,
+      y: 2860,
+      level: 1,
+      fortressLevel: 0,
+      population: 10,
+      commonerHouseCount: 2,
+      commonerHouseLevel: 1,
+      dailyTaxGold: 2,
+      dailyFoodOutput: 12,
+      defenseBonus: 20,
+      mood: 75,
+      foundedDay: 25,
+    },
+  ];
+  island.civilization.feudal = feudal;
+  const market = ensureTalentMarket(island);
+  ensureGovernanceExtensions(island, feudal);
+
+  // Royal Guard Escort scales cleanly from 2 to 4 in feudal era
+  feudal.militaryUnits!.guard = 2;
+  feudal.order.wallLevel = 0;
+  feudal.fortresses = [];
+  const baseGuards = computeRoyalGuardEscortCount(island);
+  assert.ok(baseGuards >= 2 && baseGuards <= 4);
+  feudal.militaryUnits!.guard = 8;
+  feudal.order.wallLevel = 2;
+  assert.equal(computeRoyalGuardEscortCount(island), 4);
+
+  // City night safety: safe inside capital when publicOrder >= 35, unsafe outside walls or low order
+  feudal.order.publicOrder = 70;
+  assert.equal(isInsideSafeCityZone(island, island.structures.campfireX, island.structures.campfireY), true);
+  assert.equal(isInsideSafeCityZone(island, island.structures.campfireX + 1200, island.structures.campfireY + 900), false);
+  feudal.order.publicOrder = 25;
+  assert.equal(isInsideSafeCityZone(island, island.structures.campfireX, island.structures.campfireY), false);
+  feudal.order.publicOrder = 70;
+
+  // Harvest rolling produces valid kinds & multipliers
+  const seenKinds = new Set<string>();
+  for (let d = 1; d <= 30; d++) {
+    const h = rollHarvestForDay(d, 'main');
+    seenKinds.add(h.kind);
+    assert.ok(h.yieldMult >= 0.4 && h.yieldMult <= 1.3);
+  }
+  assert.ok(seenKinds.size >= 3);
+
+  // Trade caravans spawn and advance
+  stepTradeCaravansAndBandits(island, feudal);
+  assert.ok((feudal.caravans?.length ?? 0) >= 1);
+
+  // Aging fix: Day 30 -> +1 year; Day 31 -> unchanged
+  const testMin = {
+    ...generateTalentCandidates(30, 0, 'feudal', 1)[0],
+    age: 50,
+    health: 90,
+    loyalty: 85,
+  };
+  ensureMinisterPsychology(testMin);
+  market.hired = [testMin];
+  island.day = 31;
+  runFeudalDailySettlement(island, feudal, market);
+  assert.equal(testMin.age, 50);
+  island.day = 36;
+  runFeudalDailySettlement(island, feudal, market);
+  assert.equal(testMin.age, 51);
+
+  // Cabinet brief collects pending memorials
+  const brief = buildCabinetBrief(island, feudal);
+  assert.ok(brief.authorName.length > 0);
+  assert.ok(brief.summary.length > 0);
+
+  // Direct minister dialogue changes loyalty/trust and logs reply
+  const dlg = generateMinisterDialogueReply(island.day, testMin, 'appease', '辛苦卿家了');
+  assert.ok(dlg.reply.length > 0);
+  assert.ok((testMin.dialogueLogs?.length ?? 0) >= 1);
+
+  // Spy investigation creates report with accuracy metadata
+  const spy = feudal.spyAgency!;
+  spy.established = true;
+  const rep = runSpyInvestigation(island.day, spy, testMin, testMin);
+  assert.ok(rep.detail.includes('情報可信度'));
+  assert.equal(spy.reports.length, 1);
+});
+
+test('imperial palace expansion has 15 functional rooms, tighter zoom/larger sprites in smaller halls, collision blockers, and 2 Three.js 3D pilot rooms', () => {
+  assert.equal(PALACE_ROOM_SPECS.length, 15);
+  assert.deepEqual(PALACE_3D_PILOT_IDS, ['throne', 'bedchamber']);
+
+  const expectedIds = [
+    'throne',
+    'study',
+    'bedchamber',
+    'garden',
+    'courtyard',
+    'west_corridor',
+    'east_corridor',
+    'palace_gate',
+    'east_side_hall',
+    'west_side_hall',
+    'inner_courtyard',
+    'imperial_kitchen',
+    'treasury_vault',
+    'servants_quarters',
+    'south_corridor',
+  ];
+  for (const id of expectedIds) {
+    const spec = PALACE_ROOM_SPEC_MAP[id as keyof typeof PALACE_ROOM_SPEC_MAP];
+    assert.ok(spec, `missing palace room spec: ${id}`);
+    assert.ok(spec.props.length >= 4, `${id} should have furniture props`);
+    assert.ok(spec.doors.length >= 1, `${id} should have at least one door`);
+    assert.ok(spec.npcs.length >= 1, `${id} should have living NPCs`);
+    for (const d of spec.doors) {
+      assert.ok(PALACE_ROOM_SPEC_MAP[d.targetRoomId], `${id} door targets invalid room ${d.targetRoomId}`);
+    }
+  }
+
+  // Smaller halls zoom closer and render visibly larger sprites than the grand throne hall
+  const throne = PALACE_ROOM_SPEC_MAP.throne;
+  assert.ok(PALACE_ROOM_SPEC_MAP.study.detailSpriteScale > throne.detailSpriteScale);
+  assert.ok(PALACE_ROOM_SPEC_MAP.bedchamber.detailSpriteScale > throne.detailSpriteScale);
+  assert.ok(PALACE_ROOM_SPEC_MAP.imperial_kitchen.detailSpriteScale > throne.detailSpriteScale);
+  assert.ok(PALACE_ROOM_SPEC_MAP.treasury_vault.detailSpriteScale > throne.detailSpriteScale);
+  assert.ok(PALACE_ROOM_SPEC_MAP.servants_quarters.detailSpriteScale > throne.detailSpriteScale);
+  assert.ok(getPalaceRoomZoom('imperial_kitchen', true) > getPalaceRoomZoom('throne', true));
+  assert.ok(getPalaceRoomZoom('study', false) > getPalaceRoomZoom('throne', false));
+
+  // Verify real collision on outer walls and solid furniture inside new rooms
+  assert.equal(getPalaceRoomBlocker('imperial_kitchen', 2, 50), '宮殿高牆');
+  assert.ok(getPalaceRoomBlocker('imperial_kitchen', 22, 20) !== null);
+  const clamped = clampPalaceRoomPoint('imperial_kitchen', 2, 2, 54, 66);
+  assert.ok(clamped.x >= 8 && clamped.y >= 10);
+  assert.ok(clamped.blockedBy !== undefined);
+});
 
 
 

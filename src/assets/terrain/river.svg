@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 70" width="120" height="70">
+  <defs>
+    <linearGradient id="riverWater" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0284C7" />
+      <stop offset="50%" stop-color="#0EA5E9" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+  </defs>
+
+  <!-- Grassy Riverbanks (河流兩岸河岸草甸) -->
+  <path d="M 0 0 Q 30 18 120 12 L 120 0 Z" fill="#65A30D" />
+  <path d="M 0 54 Q 50 48 120 62 L 120 70 L 0 70 Z" fill="#65A30D" />
+
+  <!-- Riverbed (河川水體) -->
+  <path d="M 0 6 Q 35 24 120 18 L 120 58 Q 50 44 0 50 Z" fill="url(#riverWater)" stroke="#0369A1" stroke-width="2" />
+
+  <!-- Flowing Water Wavelets & Foam (波光漣漪) -->
+  <path d="M 12 18 Q 30 26 52 20" stroke="#BAE6FD" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.85" />
+  <path d="M 64 24 Q 84 30 106 24" stroke="#BAE6FD" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.85" />
+  <path d="M 28 36 Q 50 42 74 34" stroke="#BAE6FD" stroke-width="2.2" stroke-linecap="round" fill="none" opacity="0.85" />
+  <path d="M 48 44 Q 72 48 98 42" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.9" />
+
+  <!-- River Reeds & Water Lilies (岸邊蘆葦水草) -->
+  <g stroke="#166534" stroke-width="2" stroke-linecap="round">
+    <line x1="14" y1="16" x2="16" y2="6" />
+    <line x1="18" y1="18" x2="22" y2="8" />
+    <line x1="88" y1="52" x2="86" y2="42" />
+    <line x1="92" y1="54" x2="94" y2="44" />
+  </g>
+  <!-- Reed tips -->
+  <circle cx="16" cy="6" r="1.5" fill="#A16207" />
+  <circle cx="22" cy="8" r="1.5" fill="#A16207" />
+</svg>

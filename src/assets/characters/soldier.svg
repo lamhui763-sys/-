@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 110" width="80" height="110">
+  <!-- Ground Shadow -->
+  <ellipse cx="38" cy="104" rx="20" ry="5" fill="rgba(0,0,0,0.3)" />
+
+  <!-- Iron Greaves & Sturdy Boots -->
+  <rect x="26" y="80" width="8" height="22" rx="2" fill="#475569" stroke="#1E1A18" stroke-width="1.6" />
+  <rect x="42" y="80" width="8" height="22" rx="2" fill="#475569" stroke="#1E1A18" stroke-width="1.6" />
+  <path d="M 24 100 L 36 100 L 37 105 L 23 105 Z" fill="#1E293B" stroke="#1E1A18" stroke-width="1.2" />
+  <path d="M 40 100 L 52 100 L 53 105 L 39 105 Z" fill="#1E293B" stroke="#1E1A18" stroke-width="1.2" />
+
+  <!-- Soldier Armor (扎甲戰袍) -->
+  <path d="M 26 40 L 22 80 L 54 80 L 50 40 Z" fill="#78350F" stroke="#1E1A18" stroke-width="2" />
+  <!-- Iron Plate Vest -->
+  <rect x="24" y="44" width="28" height="28" rx="2" fill="#334155" stroke="#1E1A18" stroke-width="1.5" />
+  <path d="M 26 52 L 50 52 M 26 60 L 50 60" stroke="#94A3B8" stroke-width="1" />
+  <!-- Red Belt & Brass Buckle -->
+  <rect x="23" y="72" width="30" height="5" fill="#DC2626" stroke="#1E1A18" stroke-width="1" />
+  <rect x="35" y="71" width="6" height="7" fill="#FBBF24" />
+
+  <!-- Spear (長槍) held in right hand -->
+  <line x1="62" y1="10" x2="62" y2="106" stroke="#78350F" stroke-width="3" stroke-linecap="round" />
+  <!-- Spear Head -->
+  <path d="M 62 4 L 66 22 L 58 22 Z" fill="#E2E8F0" stroke="#1E1A18" stroke-width="1.5" />
+  <path d="M 60 22 C 58 26 62 30 62 32 C 62 30 66 26 64 22 Z" fill="#EF4444" stroke="#B91C1C" stroke-width="0.8" />
+
+  <!-- Arms -->
+  <path d="M 26 44 L 16 64" stroke="#78350F" stroke-width="4.5" stroke-linecap="round" />
+  <circle cx="16" cy="64" r="3" fill="#475569" stroke="#1E1A18" stroke-width="1" />
+  <path d="M 50 44 L 62 58" stroke="#78350F" stroke-width="4.5" stroke-linecap="round" />
+  <circle cx="62" cy="58" r="3.5" fill="#475569" stroke="#1E1A18" stroke-width="1" />
+
+  <!-- Head -->
+  <ellipse cx="38" cy="28" rx="9" ry="10" fill="#FCE7D0" stroke="#1E1A18" stroke-width="1.8" />
+  <!-- Face -->
+  <circle cx="35" cy="28" r="1.2" fill="#1E1A18" />
+  <circle cx="41" cy="28" r="1.2" fill="#1E1A18" />
+  <path d="M 36 32 L 40 32" stroke="#1E1A18" stroke-width="1.2" />
+
+  <!-- Soldier Helmet with Red Tassel (紅纓圓笠盔) -->
+  <path d="M 28 22 Q 38 12 48 22 L 48 26 L 28 26 Z" fill="#475569" stroke="#1E1A18" stroke-width="1.8" />
+  <!-- Red Tassel on Top -->
+  <line x1="38" y1="14" x2="38" y2="8" stroke="#FBBF24" stroke-width="2" />
+  <path d="M 38 8 C 34 2 40 -1 42 6 Z" fill="#DC2626" />
+</svg>

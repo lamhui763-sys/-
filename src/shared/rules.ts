@@ -27,14 +27,158 @@ import type {
   SlaveLogStatus,
   SlaveWorkflowId,
 } from './types';
+import { computeTalentBonuses, createInitialTalentMarket } from './talent';
+import { createInitialFeudalState, ensureFeudalState } from './feudal';
+import {
+  clampOutsideMountains,
+  computeCustomDeptBonuses,
+  computeMilitarySummary,
+  getTechBonuses,
+} from './systems';
 
-// Perlin-sculpted 7600x5600 archipelago ocean with central mega-continent + 3 reachable uninhabited islands
-export const WORLD_WIDTH = 7600;
-export const WORLD_HEIGHT = 5600;
-export const ISLAND_CENTER_X = WORLD_WIDTH / 2;
-export const ISLAND_CENTER_Y = WORLD_HEIGHT / 2;
+// Perlin-sculpted 12800x9200 Age-of-Empires-scale world: central capital island + 3 frontier continents + 3 maritime outposts
+export const WORLD_WIDTH = 12800;
+export const WORLD_HEIGHT = 9200;
+export const ISLAND_CENTER_X = 3800;
+export const ISLAND_CENTER_Y = 2800;
 export const ISLAND_RADIUS_X = 2420;
 export const ISLAND_RADIUS_Y = 1760;
+
+export interface FrontierRegion {
+  id: 'east_plain' | 'south_ridge' | 'southeast_isle';
+  name: string;
+  biome: BiomeId;
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  description: string;
+}
+
+export const FRONTIER_REGIONS: ReadonlyArray<FrontierRegion> = [
+  {
+    id: 'east_plain',
+    name: '青州肥沃平原',
+    biome: 'meadow',
+    x: 8400,
+    y: 2800,
+    rx: 1650,
+    ry: 1220,
+    description: '一望無際的東方大平原，土地肥沃、水源豐沛，最適合設立農牧大城。',
+  },
+  {
+    id: 'south_ridge',
+    name: '南嶺赤岩高地',
+    biome: 'rocky',
+    x: 3800,
+    y: 6750,
+    rx: 1850,
+    ry: 1250,
+    description: '鐵礦、煤層與石脈交織的南方險要高地，易守難攻的軍事要塞選址。',
+  },
+  {
+    id: 'southeast_isle',
+    name: '瀛洲黃金大洲',
+    biome: 'forest',
+    x: 9800,
+    y: 6700,
+    rx: 1950,
+    ry: 1380,
+    description: '林木繁茂且臨近深水良港的東南大陸，兼具農耕、造船與商貿潛力。',
+  },
+];
+
+export const LAND_BRIDGES: ReadonlyArray<{
+  id: string;
+  name: string;
+  xMin: number;
+  xMax: number;
+  yMin: number;
+  yMax: number;
+}> = [
+  { id: 'bridge_east', name: '青州青石長堤', xMin: 5850, xMax: 7050, yMin: 2660, yMax: 2940 },
+  { id: 'bridge_south', name: '南嶺關石橋', xMin: 2650, xMax: 2950, yMin: 4150, yMax: 5850 },
+  { id: 'bridge_southeast', name: '瀛洲通途大道', xMin: 8750, xMax: 9100, yMin: 3750, yMax: 5650 },
+];
+
+export interface CityTemplate {
+  id: string;
+  name: string;
+  regionLabel: string;
+  x: number;
+  y: number;
+  specialty: string;
+  costWood: number;
+  costStone: number;
+  costIron: number;
+  costGold: number;
+  basePop: number;
+  baseFoodOutput: number;
+  baseTaxGold: number;
+}
+
+export const CITY_TEMPLATES: ReadonlyArray<CityTemplate> = [
+  {
+    id: 'city_qingzhou',
+    name: '青州平原城',
+    regionLabel: '東方青州平原',
+    x: 8300,
+    y: 2780,
+    specialty: '肥沃農牧糧倉城 · 每日大量產糧並收稅',
+    costWood: 360,
+    costStone: 200,
+    costIron: 80,
+    costGold: 3,
+    basePop: 14,
+    baseFoodOutput: 46,
+    baseTaxGold: 2,
+  },
+  {
+    id: 'city_nanling',
+    name: '南嶺鎮遠城',
+    regionLabel: '南方赤岩高地',
+    x: 3800,
+    y: 6620,
+    specialty: '重防礦業要衝城 · 高防禦加成與鐵稅收益',
+    costWood: 320,
+    costStone: 320,
+    costIron: 160,
+    costGold: 4,
+    basePop: 12,
+    baseFoodOutput: 22,
+    baseTaxGold: 3,
+  },
+  {
+    id: 'city_yingzhou',
+    name: '瀛洲貿易港城',
+    regionLabel: '東南黃金大洲',
+    x: 9780,
+    y: 6600,
+    specialty: '海陸通商大邑 · 高額商稅與商路人口',
+    costWood: 420,
+    costStone: 260,
+    costIron: 140,
+    costGold: 5,
+    basePop: 16,
+    baseFoodOutput: 30,
+    baseTaxGold: 4,
+  },
+  {
+    id: 'city_xijing',
+    name: '西境綠洲鎮',
+    regionLabel: '王島西方沃野',
+    x: 2150,
+    y: 2860,
+    specialty: '近郊衛星農鎮 · 成本低且快速增加人口上限',
+    costWood: 240,
+    costStone: 140,
+    costIron: 40,
+    costGold: 2,
+    basePop: 10,
+    baseFoodOutput: 32,
+    baseTaxGold: 1,
+  },
+];
 
 export const EAST_LAGOON = {
   x: ISLAND_CENTER_X + 520,
@@ -908,11 +1052,56 @@ export function findOutpostAt(x: number, y: number, outposts: ReadonlyArray<Outp
   return null;
 }
 
+export function findFrontierRegionAt(
+  x: number,
+  y: number
+): { region: FrontierRegion; normDist: number } | null {
+  for (const reg of FRONTIER_REGIONS) {
+    const warp = 1 + 0.1 * fbm2(x / 360, y / 360, reg.x + reg.y, 2);
+    const d = Math.hypot((x - reg.x) / (reg.rx * warp), (y - reg.y) / (reg.ry * warp));
+    if (d <= 1.14) {
+      return { region: reg, normDist: d };
+    }
+  }
+  return null;
+}
+
+export function findLandBridgeAt(x: number, y: number): boolean {
+  for (const br of LAND_BRIDGES) {
+    if (x >= br.xMin && x <= br.xMax && y >= br.yMin && y <= br.yMax) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function getBiomeAt(x: number, y: number): BiomeId {
   const hitOutpost = findOutpostAt(x, y);
   if (hitOutpost) {
     if (hitOutpost.normDist <= 0.78) return hitOutpost.outpost.biome;
     if (hitOutpost.normDist <= 0.99) return 'beach';
+    return 'ocean';
+  }
+
+  if (findLandBridgeAt(x, y)) {
+    return 'meadow';
+  }
+
+  const hitFrontier = findFrontierRegionAt(x, y);
+  if (hitFrontier) {
+    if (hitFrontier.normDist <= 0.28) return hitFrontier.region.biome;
+    if (hitFrontier.normDist <= 0.8) {
+      const { moisture, elevation, temperature } = sampleClimateFields(x, y);
+      if (hitFrontier.region.id === 'south_ridge') {
+        if (elevation > 0.05) return 'rocky';
+        return temperature > 0.16 ? 'desert' : 'savanna';
+      }
+      if (hitFrontier.region.id === 'east_plain') {
+        return moisture > 0.14 ? 'forest' : 'meadow';
+      }
+      return moisture > 0.1 ? 'forest' : 'savanna';
+    }
+    if (hitFrontier.normDist <= 0.98) return 'beach';
     return 'ocean';
   }
 
@@ -952,6 +1141,17 @@ export function getTerrainAt(x: number, y: number): TerrainKind {
     if (hitOutpost.normDist <= 1.15) return 'shallows';
   }
 
+  if (findLandBridgeAt(x, y)) {
+    return 'grass';
+  }
+
+  const hitFrontier = findFrontierRegionAt(x, y);
+  if (hitFrontier) {
+    if (hitFrontier.normDist <= 0.8) return 'grass';
+    if (hitFrontier.normDist <= 0.985) return 'sand';
+    if (hitFrontier.normDist <= 1.14) return 'shallows';
+  }
+
   const d = getIslandNormalizedDistance(x, y);
   if (d <= 0.78) return 'grass';
   if (d <= 0.985) return 'sand';
@@ -967,16 +1167,27 @@ export function clampToWalkableIsland(x: number, y: number, canSail = false): { 
     };
   }
 
+  // Overland causeways connecting central island and frontier continents
+  if (findLandBridgeAt(x, y)) {
+    return clampOutsideMountains(x, y);
+  }
+
   // Allow walking within whichever satellite outpost island the player disembarked onto
   const hitOutpost = findOutpostAt(x, y);
   if (hitOutpost) {
     const op = hitOutpost.outpost;
     const norm = Math.hypot((x - op.x) / (op.rx * 1.02), (y - op.y) / (op.ry * 1.02));
-    if (norm <= 1) return { x, y };
-    return {
-      x: op.x + (x - op.x) / norm,
-      y: op.y + (y - op.y) / norm,
-    };
+    if (norm <= 1) return clampOutsideMountains(x, y);
+    return clampOutsideMountains(
+      op.x + (x - op.x) / norm,
+      op.y + (y - op.y) / norm
+    );
+  }
+
+  // Allow walking freely on the 3 expanded frontier continents
+  const hitFrontier = findFrontierRegionAt(x, y);
+  if (hitFrontier && hitFrontier.normDist <= 1.01) {
+    return clampOutsideMountains(x, y);
   }
 
   const dx = x - ISLAND_CENTER_X;
@@ -988,12 +1199,32 @@ export function clampToWalkableIsland(x: number, y: number, canSail = false): { 
   const norm = Math.hypot(dx / rx, dy / ry);
 
   if (norm <= 1) {
-    return { x, y };
+    return clampOutsideMountains(x, y);
   }
-  return {
-    x: ISLAND_CENTER_X + dx / norm,
-    y: ISLAND_CENTER_Y + dy / norm,
-  };
+
+  // If outside main island AND closer to a frontier continent or bridge edge, clamp to the closest walkable point
+  const candidates: Array<{ x: number; y: number; dist: number }> = [
+    {
+      x: ISLAND_CENTER_X + dx / norm,
+      y: ISLAND_CENTER_Y + dy / norm,
+      dist: Math.hypot(x - (ISLAND_CENTER_X + dx / norm), y - (ISLAND_CENTER_Y + dy / norm)),
+    },
+  ];
+  for (const reg of FRONTIER_REGIONS) {
+    const rdx = x - reg.x;
+    const rdy = y - reg.y;
+    const rNorm = Math.hypot(rdx / (reg.rx * 0.99), rdy / (reg.ry * 0.99));
+    const cx = rNorm <= 1 ? x : reg.x + rdx / rNorm;
+    const cy = rNorm <= 1 ? y : reg.y + rdy / rNorm;
+    candidates.push({ x: cx, y: cy, dist: Math.hypot(x - cx, y - cy) });
+  }
+  for (const br of LAND_BRIDGES) {
+    const cx = Math.max(br.xMin, Math.min(br.xMax, x));
+    const cy = Math.max(br.yMin, Math.min(br.yMax, y));
+    candidates.push({ x: cx, y: cy, dist: Math.hypot(x - cx, y - cy) });
+  }
+  candidates.sort((a, b) => a.dist - b.dist);
+  return clampOutsideMountains(candidates[0].x, candidates[0].y);
 }
 
 export function distanceBetween(ax: number, ay: number, bx: number, by: number): number {
@@ -1517,7 +1748,7 @@ export function computePlayerAttackDamage(
   return Math.round((base + profBonus + eraBonus) * envMult);
 }
 
-export function computePlayerFleetPower(player: Player, era: EraId): number {
+export function computePlayerFleetPower(player: Player, era: EraId, navalBonusPct = 0): number {
   const shipSpec = player.shipTier > 0 ? SHIP_DEFINITIONS[player.shipTier as 1 | 2 | 3] : null;
   const shipPower = shipSpec?.fleetPower ?? 0;
   const combatPower = computePlayerAttackDamage(player, 'breeze', era);
@@ -1525,7 +1756,8 @@ export function computePlayerFleetPower(player: Player, era: EraId): number {
     (player.skills?.mining?.level ?? 1) * 4 +
     (player.skills?.crafting?.level ?? 1) * 3;
   const sailorBonus = player.profession === 'sailor' ? 22 : player.profession === 'soldier' ? 18 : 0;
-  return shipPower + combatPower + skillSum + sailorBonus;
+  const base = shipPower + combatPower + skillSum + sailorBonus;
+  return Math.round(base * (1 + Math.max(0, navalBonusPct) / 100));
 }
 
 export function computeIslandDefensePower(island: Pick<IslandState, 'structures' | 'civilization' | 'players'>): number {
@@ -1537,7 +1769,21 @@ export function computeIslandDefensePower(island: Pick<IslandState, 'structures'
     (sum, p) => sum + (p.shipTier > 0 ? Math.round(SHIP_DEFINITIONS[p.shipTier as 1 | 2 | 3].fleetPower * 0.45) : 0),
     0
   );
-  return (
+  const feudal = island.civilization.feudal;
+  const feudalOrder = feudal?.order;
+  const talentBonuses = computeTalentBonuses(island.civilization.talentMarket);
+  const milSummary = computeMilitarySummary(feudal, talentBonuses.warPct);
+  const customDefensePct = computeCustomDeptBonuses(feudal?.customDepartments ?? []).defensePct;
+  const techMilPct = getTechBonuses(feudal?.techLevels).militaryPowerPct;
+  const wallDefense = (feudalOrder?.wallLevel ?? 0) * 28;
+  const armyDefense = Math.max((feudalOrder?.armyCount ?? 0) * 10, milSummary.defensePower);
+  const drillDefense = feudal?.government?.armyDrillBonus ?? 0;
+  const fortressDefense = (feudal?.fortresses ?? []).reduce(
+    (sum, ft) => sum + ft.defenseBonus + ft.garrison * 8,
+    0
+  );
+  const cityDefense = (feudal?.cities ?? []).reduce((sum, ct) => sum + ct.defenseBonus, 0);
+  const base =
     25 +
     s.shelterLevel * 18 +
     (s.lighthouseBuilt ? 25 : 0) +
@@ -1545,7 +1791,25 @@ export function computeIslandDefensePower(island: Pick<IslandState, 'structures'
     eraIdx * 16 +
     soldiers * 24 +
     adults * 8 +
-    shipDefense
+    shipDefense +
+    wallDefense +
+    armyDefense +
+    drillDefense +
+    fortressDefense +
+    cityDefense;
+  const policyMult =
+    feudal?.government?.provinces?.menxiaStatus === 'approved' &&
+    feudal?.government?.provinces?.zhongshuDraft === 'martial_wall'
+      ? 1.12
+      : 1.0;
+  const rebellionPenalty = feudal?.activeRebellion ? Math.max(0.5, 1 - feudal.activeRebellion.defensePenaltyPct / 100) : 1.0;
+  const riotMult = feudal?.riotActive ? 0.75 : 1.0;
+  return Math.round(
+    base *
+      (1 + (talentBonuses.militaryPct + talentBonuses.warPct + customDefensePct + techMilPct) / 100) *
+      policyMult *
+      riotMult *
+      rebellionPenalty
   );
 }
 
@@ -1785,7 +2049,53 @@ export function createInitialResources(): ResourceNode[] {
     }
   }
 
+  // 7. Frontier Continents Resource Deposits (for multi-city expansion & farming)
+  for (const reg of FRONTIER_REGIONS) {
+    for (let j = 0; j < 28; j++) {
+      const a = (j / 28) * Math.PI * 2 + 0.17;
+      const dist = 0.28 + ((j * 17) % 52) / 100;
+      const rx = reg.x + Math.cos(a) * reg.rx * dist;
+      const ry = reg.y + Math.sin(a) * reg.ry * dist;
+      const kind: ResourceKind =
+        reg.id === 'east_plain'
+          ? (['tree', 'berry', 'carrot', 'grass_tuft', 'flower', 'rock'] as ResourceKind[])[j % 6]
+          : reg.id === 'south_ridge'
+            ? (['rock', 'iron_vein', 'coal_vein', 'gold_vein', 'flint_deposit', 'tree'] as ResourceKind[])[j % 6]
+            : (['tree', 'coconut', 'gold_vein', 'berry', 'rock', 'iron_vein'] as ResourceKind[])[j % 6];
+      pushNode(kind, rx, ry, kind.includes('vein') || kind === 'rock' ? 7 : 5, true);
+    }
+  }
+
   return nodes;
+}
+
+export function ensureFrontierResources(island: Pick<IslandState, 'resources'>): void {
+  const hasFrontier = island.resources.some((r) => r.x > 6900 || r.y > 5400);
+  if (hasFrontier) return;
+  let nextIdx = island.resources.length + 1;
+  for (const reg of FRONTIER_REGIONS) {
+    for (let j = 0; j < 24; j++) {
+      const a = (j / 24) * Math.PI * 2 + 0.21;
+      const dist = 0.28 + ((j * 17) % 52) / 100;
+      const rx = Math.round(reg.x + Math.cos(a) * reg.rx * dist);
+      const ry = Math.round(reg.y + Math.sin(a) * reg.ry * dist);
+      const kind: ResourceKind =
+        reg.id === 'east_plain'
+          ? (['tree', 'berry', 'carrot', 'grass_tuft', 'flower', 'rock'] as ResourceKind[])[j % 6]
+          : reg.id === 'south_ridge'
+            ? (['rock', 'iron_vein', 'coal_vein', 'gold_vein', 'flint_deposit', 'tree'] as ResourceKind[])[j % 6]
+            : (['tree', 'coconut', 'gold_vein', 'berry', 'rock', 'iron_vein'] as ResourceKind[])[j % 6];
+      island.resources.push({
+        id: `node-frontier-${nextIdx++}`,
+        kind,
+        x: rx,
+        y: ry,
+        amount: kind.includes('vein') || kind === 'rock' ? 7 : 5,
+        maxAmount: kind.includes('vein') || kind === 'rock' ? 7 : 5,
+        respawnAt: 0,
+      });
+    }
+  }
 }
 
 export function createInitialEnemies(): Enemy[] {
@@ -1881,21 +2191,21 @@ export const SLAVE_WORKFLOW_DEFINITIONS: Record<
     id: 'gathering',
     name: '自動循環採集',
     shortLabel: '採集優先',
-    description: '派遣奴隸自動循環伐木、鑿石並累積時代發展點數，快速補給基礎建材。',
+    description: '產出：原木、石塊、少量糧食與鐵礦（不產淡水）；總產出一半入背包、一半入國庫。',
     accentColor: '#86EFAC',
   },
   repair: {
     id: 'repair',
     name: '自動修補建築物',
     shortLabel: '修繕維護',
-    description: '自動巡檢並修繕木屋防護耐久、補充營火燃料並加速部落要塞升級。',
+    description: '產出：修補木屋進度並補充營火燃料（不產木石、糧食或淡水）。',
     accentColor: '#F6C445',
   },
   storage: {
     id: 'storage',
     name: '自動儲存物資',
     shortLabel: '儲備歸庫',
-    description: '自動捕撈儲藏糧食、淡水與鐵礦入國庫，緩解遠征與人口膨脹消耗。',
+    description: '產出：糧食、淡水與鐵礦（不產原木與石塊）；總產出一半入背包、一半入國庫。',
     accentColor: '#7DD3FC',
   },
 };
@@ -1919,6 +2229,8 @@ export interface SlaveEfficiencyReport {
   eraProgressPerCycle: number;
   efficiencyScore: number;
   headline: string;
+  talentBonusPct?: number;
+  talentBonusNote?: string;
 }
 
 export function getNextSeniorOverseerRequirement(seniorOverseers: number): {
@@ -1972,7 +2284,14 @@ export function computeSlaveEfficiency(
   season: SeasonId,
   hasOfficer: boolean,
   seniorOverseers = 0,
-  focusResource: SlaveFocusResource = 'all'
+  focusResource: SlaveFocusResource = 'all',
+  talentBonuses?: {
+    agriculturePct?: number;
+    miningPct?: number;
+    buildingPct?: number;
+    fisheryPct?: number;
+    sciencePct?: number;
+  }
 ): SlaveEfficiencyReport {
   const count = Math.max(0, Math.floor(slaves));
   const seniors = Math.min(count, Math.max(0, Math.floor(seniorOverseers)));
@@ -2002,10 +2321,48 @@ export function computeSlaveEfficiency(
     ironPerCycle = Math.max(ironPerCycle, Math.max(1, Math.round(scale * 1.4)));
   }
 
-  const repairPerCycle = workflow === 'repair' ? Math.round(scale * 4) : seniors > 0 ? Math.round(seniors * 2) : 0;
-  const campfireFuelPerCycle = workflow === 'repair' ? Math.round(scale * 6) : 0;
-  const eraProgressPerCycle =
+  let repairPerCycle = workflow === 'repair' ? Math.round(scale * 4) : seniors > 0 ? Math.round(seniors * 2) : 0;
+  let campfireFuelPerCycle = workflow === 'repair' ? Math.round(scale * 6) : 0;
+  let eraProgressPerCycle =
     workflow === 'gathering' ? Math.round(scale * 2.5) : workflow === 'repair' ? Math.round(scale * 2) : Math.round(scale * 1.5);
+
+  // Stack real Talent Department Director bonuses cleanly ON TOP of existing officer & overseer multipliers
+  const agriPct = Math.max(0, talentBonuses?.agriculturePct ?? 0);
+  const minePct = Math.max(0, talentBonuses?.miningPct ?? 0);
+  const buildPct = Math.max(0, talentBonuses?.buildingPct ?? 0);
+  const fishPct = Math.max(0, talentBonuses?.fisheryPct ?? 0);
+  const sciPct = Math.max(0, talentBonuses?.sciencePct ?? 0);
+
+  if (minePct > 0) {
+    const mMult = 1 + minePct / 100;
+    woodPerCycle = Math.round(woodPerCycle * mMult);
+    stonePerCycle = Math.round(stonePerCycle * mMult);
+    ironPerCycle = Math.round(ironPerCycle * mMult);
+  }
+  if (agriPct > 0 || fishPct > 0) {
+    foodPerCycle = Math.round(foodPerCycle * (1 + (agriPct + Math.round(fishPct * 0.5)) / 100));
+  }
+  if (fishPct > 0) {
+    waterPerCycle = Math.round(waterPerCycle * (1 + fishPct / 100));
+  }
+  if (buildPct > 0) {
+    const bMult = 1 + buildPct / 100;
+    repairPerCycle = Math.round(repairPerCycle * bMult);
+    campfireFuelPerCycle = Math.round(campfireFuelPerCycle * bMult);
+  }
+  if (sciPct > 0) {
+    eraProgressPerCycle = Math.round(eraProgressPerCycle * (1 + sciPct / 100));
+  }
+
+  const talentNoteParts = [
+    agriPct > 0 ? `農業+${agriPct}%` : '',
+    minePct > 0 ? `採礦+${minePct}%` : '',
+    buildPct > 0 ? `建造+${buildPct}%` : '',
+    fishPct > 0 ? `漁業+${fishPct}%` : '',
+    sciPct > 0 ? `科學+${sciPct}%` : '',
+  ].filter(Boolean);
+  const totalTalentBonusPct = agriPct + minePct + buildPct + fishPct + sciPct;
+  const talentBonusNote = talentNoteParts.join(' · ');
 
   const efficiencyScore = count === 0 ? 0 : Math.round(100 * officerMultiplier * seniorMultiplier * seasonMultiplier);
   const headline =
@@ -2038,6 +2395,8 @@ export function computeSlaveEfficiency(
     eraProgressPerCycle,
     efficiencyScore,
     headline,
+    talentBonusPct: totalTalentBonusPct,
+    talentBonusNote,
   };
 }
 
@@ -2212,13 +2571,15 @@ export function computeIslandEconomyReport(
   const seasonMeta = SEASON_DEFINITIONS[season] ?? SEASON_DEFINITIONS.breeze;
   const hasOfficer = Boolean(c.officerId);
 
+  const talentBonuses = computeTalentBonuses(c.talentMarket);
   const slaveEff = computeSlaveEfficiency(
     slaveCount,
     c.activeSlaveTask,
     season,
     hasOfficer,
     c.seniorOverseers ?? 0,
-    c.aiFocusResource ?? 'all'
+    c.aiFocusResource ?? 'all',
+    talentBonuses
   );
 
   // Scale 20s cycle into daily (240s = 12 cycles, normalized for readable island balance)
@@ -2234,15 +2595,26 @@ export function computeIslandEconomyReport(
   const monsoonFishBonus = season === 'monsoon' ? 1 : 0;
   const eraGatherBonus = ERA_DEFINITIONS[c.era]?.gatherBonus ?? 0;
 
-  const trapFoodPerDay = fishTrapLv * (2 + monsoonFishBonus) * Math.max(1, population);
-  const collectorWaterPerDay = waterCollectorLv * (2 + monsoonFishBonus) * Math.max(1, population);
-  const farmerFoodPerDay = farmerCount * 4;
-  const forageFoodPerDay = Math.round(adultCount * (2.5 + eraGatherBonus * 0.5) * seasonMeta.respawnMultiplier);
-  const forageMaterialPerDay = Math.round(adultCount * (3.5 + eraGatherBonus * 0.5));
+  const trapFoodPerDay = Math.round(
+    fishTrapLv * (2 + monsoonFishBonus) * Math.max(1, population) * (1 + talentBonuses.fisheryPct / 100)
+  );
+  const collectorWaterPerDay = Math.round(
+    waterCollectorLv * (2 + monsoonFishBonus) * Math.max(1, population) * (1 + talentBonuses.fisheryPct / 100)
+  );
+  const farmerFoodPerDay = Math.round(farmerCount * 4 * (1 + talentBonuses.agriculturePct / 100));
+  const forageFoodPerDay = Math.round(
+    adultCount * (2.5 + eraGatherBonus * 0.5) * seasonMeta.respawnMultiplier * (1 + talentBonuses.agriculturePct / 100)
+  );
+  const forageMaterialPerDay = Math.round(adultCount * (3.5 + eraGatherBonus * 0.5) * (1 + talentBonuses.miningPct / 100));
 
   const outpostTributePerDay = (island.outposts ?? [])
     .filter((op) => op.ownerIslandId && !op.isIndependent)
-    .reduce((sum, op) => sum + Math.round(op.tributeAmount * (op.taxRate > 1.2 ? 1.4 : 1.0)), 0);
+    .reduce(
+      (sum, op) =>
+        sum +
+        Math.round(op.tributeAmount * (op.taxRate > 1.2 ? 1.4 : 1.0) * (1 + talentBonuses.tradePct / 100)),
+      0
+    );
 
   const dailyFoodOutput = Math.max(
     0,
@@ -2464,6 +2836,8 @@ export function createInitialCivilization(): CivilizationState {
     aiAdvisorRecommendedCraft: 'shelter',
     aiAdvisorUpdatedAt: 0,
     slaveLogs: [],
+    talentMarket: createInitialTalentMarket(1, 'primitive'),
+    feudal: createInitialFeudalState(1),
   };
 }
 
@@ -2687,7 +3061,7 @@ export function restoreIslandSnapshot(targetIslandId: string, candidate: unknown
     };
   }
 
-  return {
+  const restored: IslandState = {
     ...base,
     id: cleanId,
     name: base.name,
@@ -2710,6 +3084,22 @@ export function restoreIslandSnapshot(targetIslandId: string, candidate: unknown
       slaveLogs: Array.isArray(raw.civilization.slaveLogs)
         ? raw.civilization.slaveLogs.slice(-30)
         : [],
+      talentMarket:
+        raw.civilization.talentMarket &&
+        Array.isArray(raw.civilization.talentMarket.candidates) &&
+        Array.isArray(raw.civilization.talentMarket.hired)
+          ? raw.civilization.talentMarket
+          : createInitialTalentMarket(
+              Math.max(1, Math.floor(raw.day)),
+              raw.civilization.era ?? 'primitive'
+            ),
+      feudal:
+        raw.civilization.feudal &&
+        raw.civilization.feudal.market &&
+        raw.civilization.feudal.housing &&
+        raw.civilization.feudal.order
+          ? raw.civilization.feudal
+          : createInitialFeudalState(Math.max(1, Math.floor(raw.day))),
     },
     outposts: Array.isArray(raw.outposts) && raw.outposts.length > 0 ? raw.outposts : base.outposts,
     players: sanitizedPlayers,
@@ -2723,6 +3113,8 @@ export function restoreIslandSnapshot(targetIslandId: string, candidate: unknown
     babyCradles: Array.isArray(raw.babyCradles) ? raw.babyCradles : [],
     messages: Array.isArray(raw.messages) ? raw.messages.slice(-60) : base.messages,
   };
+  restored.civilization.feudal = ensureFeudalState(restored);
+  return restored;
 }
 
 function computeIslandProgressScore(island: IslandState): number {
@@ -2805,12 +3197,6 @@ export function buildSlaveLogEntry(
   ) {
     status = 'stall';
     stallReason = '木屋已滿級 (Lv.3) 且營火燃料充足／已建燈塔，修補工作流空轉中；建議改為「採集物資」或「儲存物資」';
-  } else if (eff.seniorOverseers > 0 && eff.slaves - eff.seniorOverseers > eff.seniorCapacity) {
-    stallReason = `超額警告：${eff.slaves - eff.seniorOverseers} 名基礎奴隸超出高級督導統領上限 (${eff.seniorCapacity} 名)，部分效率未達滿載`;
-  } else if (eff.slaves >= 3 && eff.seniorOverseers === 0 && !island.civilization.officerId) {
-    stallReason = '效率提示：尚未任命官員或晉升高級督導，可透過提升管理層級大幅擴增產出';
-  } else if (eff.seasonMultiplier < 1) {
-    stallReason = `季節減產（${SEASON_DEFINITIONS[island.environment.season]?.name ?? ''} ×${eff.seasonMultiplier}），採集速度略為下降`;
   }
 
   const gains: SlaveLogGains = {};

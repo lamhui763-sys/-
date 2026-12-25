@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 100" width="130" height="100">
+  <!-- Ground Shadow -->
+  <ellipse cx="65" cy="94" rx="58" ry="6" fill="rgba(0,0,0,0.3)" />
+
+  <!-- Wooden Market Stalls Structure (雕木貨棧長台) -->
+  <rect x="18" y="62" width="94" height="26" fill="#78350F" stroke="#1E1A18" stroke-width="2" />
+  <rect x="22" y="66" width="26" height="18" fill="#582F0E" stroke="#1E1A18" stroke-width="1.2" />
+  <rect x="52" y="66" width="26" height="18" fill="#582F0E" stroke="#1E1A18" stroke-width="1.2" />
+  <rect x="82" y="66" width="26" height="18" fill="#582F0E" stroke="#1E1A18" stroke-width="1.2" />
+
+  <!-- Trade Goods on Counter -->
+  <!-- Rice / Grain Burlap Sacks (米糧包) -->
+  <ellipse cx="28" cy="58" rx="6" ry="7" fill="#D97706" stroke="#92400E" stroke-width="1" />
+  <ellipse cx="36" cy="58" rx="5" ry="6.5" fill="#EAB308" stroke="#92400E" stroke-width="1" />
+  <!-- Wine Jars with Red Seal (酒罈) -->
+  <path d="M 58 54 Q 54 60 56 63 L 64 63 Q 66 60 62 54 Z" fill="#991B1B" stroke="#1E1A18" stroke-width="1" />
+  <rect x="58" y="52" width="4" height="3" fill="#DC2626" />
+  <!-- Fabric Bolts (綾羅布匹) -->
+  <rect x="68" y="55" width="8" height="7" rx="1.5" fill="#3B82F6" stroke="#1E1A18" stroke-width="1" />
+  <rect x="70" y="52" width="8" height="6" rx="1.5" fill="#EC4899" stroke="#1E1A18" stroke-width="1" />
+  <!-- Wealth Basket / Coins -->
+  <ellipse cx="94" cy="59" rx="8" ry="4" fill="#B45309" stroke="#1E1A18" stroke-width="1" />
+  <circle cx="92" cy="56" r="2.5" fill="#FBBF24" stroke="#D97706" stroke-width="0.8" />
+  <circle cx="96" cy="55" r="2.5" fill="#FBBF24" stroke="#D97706" stroke-width="0.8" />
+
+  <!-- Support Posts for Awning -->
+  <line x1="16" y1="26" x2="16" y2="76" stroke="#582F0E" stroke-width="3" />
+  <line x1="65" y1="20" x2="65" y2="76" stroke="#582F0E" stroke-width="3" />
+  <line x1="114" y1="26" x2="114" y2="76" stroke="#582F0E" stroke-width="3" />
+
+  <!-- Scalloped Striped Market Awning (彩鍛遮陽天棚) -->
+  <!-- Left to Right Striped Fabric Canopy -->
+  <path d="M 8 36 Q 65 24 122 36 L 118 24 Q 65 14 12 24 Z" fill="#DC2626" stroke="#1E1A18" stroke-width="2" />
+  <!-- Alternating Gold & Blue Stripes -->
+  <polygon points="26,23 38,22 36,34 24,35" fill="#FBBF24" />
+  <polygon points="50,20 62,19 60,32 48,33" fill="#3B82F6" />
+  <polygon points="74,19 86,20 84,33 72,32" fill="#FBBF24" />
+  <polygon points="98,22 110,23 108,35 96,34" fill="#3B82F6" />
+
+  <!-- Scalloped Valance Flaps (天棚垂褶波浪) -->
+  <path d="M 8 36 Q 16 44 24 36 Q 32 44 40 36 Q 48 44 56 36 Q 64 44 72 36 Q 80 44 88 36 Q 96 44 104 36 Q 112 44 120 36" fill="none" stroke="#FDE047" stroke-width="3.5" />
+  <path d="M 8 36 Q 16 44 24 36 Q 32 44 40 36 Q 48 44 56 36 Q 64 44 72 36 Q 80 44 88 36 Q 96 44 104 36 Q 112 44 120 36" fill="none" stroke="#1E1A18" stroke-width="1.2" />
+
+  <!-- Trade Banner with Coin Symbol (市集招幌幡子) -->
+  <line x1="116" y1="12" x2="116" y2="52" stroke="#582F0E" stroke-width="2" />
+  <rect x="116" y="16" width="12" height="22" fill="#0D9488" stroke="#1E1A18" stroke-width="1.2" />
+  <circle cx="122" cy="27" r="3.5" fill="#FBBF24" stroke="#78350F" stroke-width="0.8" />
+  <rect x="120.5" y="25.5" width="3" height="3" fill="#0D9488" />
+  <path d="M 116 38 L 122 44 L 128 38 Z" fill="#0D9488" />
+</svg>

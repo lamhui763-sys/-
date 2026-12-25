@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" width="100" height="120">
+  <defs>
+    <linearGradient id="robeGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="60%" stop-color="#EAB308" />
+      <stop offset="100%" stop-color="#CA8A04" />
+    </linearGradient>
+    <linearGradient id="trimGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#991B1B" />
+      <stop offset="50%" stop-color="#DC2626" />
+      <stop offset="100%" stop-color="#991B1B" />
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Golden Imperial Halo / Aura -->
+  <circle cx="50" cy="50" r="44" fill="#FEF08A" opacity="0.22" filter="url(#glow)" />
+  <circle cx="50" cy="50" r="38" stroke="#FBBF24" stroke-width="1.5" stroke-dasharray="4,4" fill="none" opacity="0.45" />
+
+  <!-- Shadow -->
+  <ellipse cx="50" cy="112" rx="28" ry="7" fill="rgba(0,0,0,0.32)" />
+
+  <!-- Dragon Robe Outer Cape & Cloak Back -->
+  <path d="M 28 45 L 14 104 Q 50 110 86 104 L 72 45 Z" fill="#78350F" stroke="#1E1A18" stroke-width="2.5" />
+
+  <!-- Imperial Yellow Robe Body -->
+  <path d="M 32 40 L 22 102 Q 50 108 78 102 L 68 40 Z" fill="url(#robeGrad)" stroke="#1E1A18" stroke-width="2.5" />
+
+  <!-- Vermilion Dragon Cloud Trims & Borders -->
+  <path d="M 34 40 L 44 80 L 50 80 L 56 80 L 66 40" fill="none" stroke="url(#trimGrad)" stroke-width="4.5" stroke-linecap="round" />
+  <path d="M 22 98 Q 50 105 78 98" fill="none" stroke="url(#trimGrad)" stroke-width="4" />
+  <path d="M 23 94 Q 50 101 77 94" fill="none" stroke="#FDE047" stroke-width="1.5" />
+
+  <!-- Embroidered Dragon Motif in Center -->
+  <circle cx="50" cy="64" r="8" fill="#B91C1C" stroke="#F59E0B" stroke-width="1.5" />
+  <path d="M 46 62 Q 50 58 54 62 Q 52 66 48 66 Z" fill="#FDE047" />
+  <circle cx="50" cy="64" r="2" fill="#FFFFFF" />
+
+  <!-- Wide Sleeves -->
+  <path d="M 32 44 L 10 68 Q 12 78 24 72 L 32 60 Z" fill="url(#robeGrad)" stroke="#1E1A18" stroke-width="2.2" />
+  <path d="M 68 44 L 90 68 Q 88 78 76 72 L 68 60 Z" fill="url(#robeGrad)" stroke="#1E1A18" stroke-width="2.2" />
+  <!-- Sleeve Trims -->
+  <path d="M 10 68 Q 12 78 24 72" stroke="url(#trimGrad)" stroke-width="3" fill="none" />
+  <path d="M 90 68 Q 88 78 76 72" stroke="url(#trimGrad)" stroke-width="3" fill="none" />
+
+  <!-- Jade Belt with Gold Buckle -->
+  <rect x="33" y="72" width="34" height="6.5" rx="2" fill="#047857" stroke="#1E1A18" stroke-width="1.8" />
+  <rect x="46" y="70.5" width="8" height="9.5" rx="1.5" fill="#FBBF24" stroke="#78350F" stroke-width="1.2" />
+  <circle cx="50" cy="75" r="2" fill="#DC2626" />
+  <!-- Hanging Jade Pendant (玉佩) -->
+  <path d="M 50 78 L 50 96" stroke="#D97706" stroke-width="1.8" />
+  <circle cx="50" cy="94" r="3.5" fill="#10B981" stroke="#047857" stroke-width="1" />
+  <path d="M 48 97 L 48 102 M 52 97 L 52 102" stroke="#DC2626" stroke-width="1.2" />
+
+  <!-- Imperial Sword / Scepter in Hand -->
+  <g transform="rotate(-18 80 72)">
+    <rect x="76" y="52" width="4.5" height="42" rx="1" fill="#CBD5E1" stroke="#1E1A18" stroke-width="1.5" />
+    <path d="M 78.2 44 L 83 52 L 73.5 52 Z" fill="#F59E0B" stroke="#1E1A18" stroke-width="1.2" />
+    <rect x="74" y="52" width="8.5" height="3" fill="#D97706" />
+    <circle cx="78.2" cy="53.5" r="1.5" fill="#DC2626" />
+    <!-- Tassel -->
+    <path d="M 78 94 Q 74 100 78 106" stroke="#DC2626" stroke-width="2" fill="none" />
+  </g>
+
+  <!-- Neck & Collar -->
+  <path d="M 44 38 L 44 44 L 56 44 L 56 38 Z" fill="#FCE7D0" stroke="#1E1A18" stroke-width="1.5" />
+
+  <!-- Head -->
+  <ellipse cx="50" cy="30" rx="12" ry="13" fill="#FCE7D0" stroke="#1E1A18" stroke-width="2" />
+  <!-- Majestic Beard & Moustache -->
+  <path d="M 45 35 Q 50 38 55 35 Q 53 43 50 46 Q 47 43 45 35 Z" fill="#1E1A18" />
+  <path d="M 43 32 Q 50 34 57 32" stroke="#1E1A18" stroke-width="1.5" fill="none" />
+
+  <!-- Eyes & Royal Brows -->
+  <path d="M 42 27 L 46 26 M 54 26 L 58 27" stroke="#1E1A18" stroke-width="2" stroke-linecap="round" />
+  <circle cx="44.5" cy="29" r="1.5" fill="#1E1A18" />
+  <circle cx="55.5" cy="29" r="1.5" fill="#1E1A18" />
+
+  <!-- Imperial Crown / Headdress (帝冕) -->
+  <!-- Crown Base Cap -->
+  <path d="M 39 21 L 61 21 L 58 12 L 42 12 Z" fill="#1E1A18" stroke="#1E1A18" stroke-width="1.5" />
+  <rect x="38" y="19" width="24" height="3" fill="#F59E0B" />
+  <!-- Flat Board (冕板) -->
+  <rect x="25" y="9" width="50" height="4.5" rx="1" fill="#1E1A18" stroke="#F59E0B" stroke-width="1.5" />
+  <!-- Red Top Lining -->
+  <line x1="26" y1="9" x2="74" y2="9" stroke="#DC2626" stroke-width="1.5" />
+
+  <!-- Dangling Jade Bead Strings (冕旒) -->
+  <!-- Front Strands -->
+  <g stroke="#FDE047" stroke-width="1" stroke-dasharray="1.5,1.5">
+    <line x1="30" y1="13.5" x2="30" y2="28" />
+    <line x1="35" y1="13.5" x2="35" y2="30" />
+    <line x1="40" y1="13.5" x2="40" y2="32" />
+    <line x1="45" y1="13.5" x2="45" y2="33" />
+    <line x1="50" y1="13.5" x2="50" y2="33" />
+    <line x1="55" y1="13.5" x2="55" y2="33" />
+    <line x1="60" y1="13.5" x2="60" y2="32" />
+    <line x1="65" y1="13.5" x2="65" y2="30" />
+    <line x1="70" y1="13.5" x2="70" y2="28" />
+  </g>
+  <!-- Pearl drops at tips of strands -->
+  <circle cx="30" cy="28" r="1.5" fill="#34D399" />
+  <circle cx="35" cy="30" r="1.5" fill="#F87171" />
+  <circle cx="40" cy="32" r="1.5" fill="#60A5FA" />
+  <circle cx="45" cy="33" r="1.5" fill="#FBBF24" />
+  <circle cx="50" cy="33" r="1.8" fill="#FFFFFF" />
+  <circle cx="55" cy="33" r="1.5" fill="#FBBF24" />
+  <circle cx="60" cy="32" r="1.5" fill="#60A5FA" />
+  <circle cx="65" cy="30" r="1.5" fill="#F87171" />
+  <circle cx="70" cy="28" r="1.5" fill="#34D399" />
+</svg>

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+  <!-- Ground Shadow -->
+  <ellipse cx="60" cy="84" rx="54" ry="5.5" fill="rgba(0,0,0,0.28)" />
+
+  <!-- Chicken Run Wire / Woven Bamboo Fence (竹籬笆跑道) -->
+  <g stroke="#92400E" stroke-width="1.8">
+    <line x1="48" y1="56" x2="114" y2="56" />
+    <line x1="48" y1="72" x2="114" y2="72" />
+    <line x1="64" y1="50" x2="64" y2="80" stroke-width="2.5" />
+    <line x1="88" y1="50" x2="88" y2="80" stroke-width="2.5" />
+    <line x1="112" y1="50" x2="112" y2="80" stroke-width="2.5" />
+  </g>
+  <!-- Scattered Grain Seeds on Ground -->
+  <g fill="#FBBF24">
+    <circle cx="68" cy="74" r="1.2" /><circle cx="74" cy="76" r="1.2" /><circle cx="82" cy="72" r="1.2" />
+    <circle cx="94" cy="75" r="1.2" /><circle cx="102" cy="73" r="1.2" /><circle cx="78" cy="78" r="1.2" />
+  </g>
+
+  <!-- Elevated Wooden Coop House (架高木構雞舍) -->
+  <!-- Stilt Legs -->
+  <rect x="16" y="58" width="5" height="24" fill="#582F0E" stroke="#1E1A18" stroke-width="1.2" />
+  <rect x="42" y="58" width="5" height="24" fill="#582F0E" stroke="#1E1A18" stroke-width="1.2" />
+  <!-- Chicken Ramp / Ladder -->
+  <line x1="36" y1="58" x2="52" y2="80" stroke="#78350F" stroke-width="3" />
+  <line x1="38" y1="64" x2="42" y2="62" stroke="#FEF08A" stroke-width="1.2" />
+  <line x1="43" y1="71" x2="47" y2="69" stroke="#FEF08A" stroke-width="1.2" />
+
+  <!-- Main Coop House Body -->
+  <rect x="12" y="28" width="38" height="32" rx="2" fill="#78350F" stroke="#1E1A18" stroke-width="2" />
+  <!-- Nesting Box Openings with Golden Straw & White Egg -->
+  <rect x="16" y="38" width="12" height="14" rx="1.5" fill="#451A03" stroke="#1E1A18" stroke-width="1" />
+  <ellipse cx="22" cy="48" rx="4" ry="2" fill="#FDE047" />
+  <ellipse cx="22" cy="46" rx="2" ry="2.8" fill="#FFFFFF" />
+
+  <rect x="32" y="38" width="12" height="14" rx="1.5" fill="#451A03" stroke="#1E1A18" stroke-width="1" />
+  <ellipse cx="38" cy="48" rx="4" ry="2" fill="#FDE047" />
+
+  <!-- Gabled Thatched / Tiled Coop Roof -->
+  <path d="M 6 28 L 31 12 L 56 28 Z" fill="#D97706" stroke="#1E1A18" stroke-width="2.2" />
+  <!-- Golden Weathercock (風向金雞標) on Roof Ridge -->
+  <line x1="31" y1="12" x2="31" y2="2" stroke="#B45309" stroke-width="1.8" />
+  <path d="M 28 4 Q 31 1 35 3 Q 33 6 28 4 Z" fill="#F59E0B" stroke="#78350F" stroke-width="0.8" />
+
+  <!-- White Hen 1 Pecking Ground (散養母雞) -->
+  <g transform="translate(70, 64)">
+    <ellipse cx="8" cy="8" rx="7" ry="5.5" fill="#FFFFFF" stroke="#1E1A18" stroke-width="1.2" />
+    <circle cx="2" cy="6" r="3.5" fill="#FFFFFF" stroke="#1E1A18" stroke-width="1" />
+    <path d="M -1 6 L -4 7 L -1 8 Z" fill="#F59E0B" />
+    <circle cx="1.5" cy="5" r="0.6" fill="#1E1A18" />
+    <!-- Red Comb -->
+    <path d="M 1 3 Q 2 1 4 3 Z" fill="#EF4444" />
+    <!-- Yellow Legs -->
+    <line x1="6" y1="13" x2="5" y2="17" stroke="#F59E0B" stroke-width="1.2" />
+    <line x1="9" y1="13" x2="9" y2="17" stroke="#F59E0B" stroke-width="1.2" />
+  </g>
+
+  <!-- Brown Hen 2 in Run (花羽母雞) -->
+  <g transform="translate(94, 62)">
+    <ellipse cx="8" cy="8" rx="6.5" ry="5" fill="#B45309" stroke="#1E1A18" stroke-width="1.2" />
+    <circle cx="3" cy="6" r="3" fill="#D97706" stroke="#1E1A18" stroke-width="1" />
+    <path d="M 0 6 L -3 7 L 0 8 Z" fill="#FBBF24" />
+    <!-- Red Comb & Wattle -->
+    <path d="M 2 3 Q 3 1 5 3 Z" fill="#EF4444" />
+    <circle cx="2" cy="5" r="0.5" fill="#1E1A18" />
+    <line x1="7" y1="13" x2="7" y2="16" stroke="#F59E0B" stroke-width="1.2" />
+  </g>
+</svg>

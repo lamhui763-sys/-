@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 70" width="120" height="70">
+  <defs>
+    <linearGradient id="canalWater" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0369A1" />
+      <stop offset="50%" stop-color="#0284C7" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+  </defs>
+
+  <!-- Paved Towpath / Embankment North & South (石砌護岸與纖道) -->
+  <rect x="0" y="4" width="120" height="14" fill="#94A3B8" stroke="#1E1A18" stroke-width="2" />
+  <line x1="0" y1="11" x2="120" y2="11" stroke="#64748B" stroke-width="1.2" />
+
+  <rect x="0" y="52" width="120" height="14" fill="#94A3B8" stroke="#1E1A18" stroke-width="2" />
+  <line x1="0" y1="59" x2="120" y2="59" stroke="#64748B" stroke-width="1.2" />
+
+  <!-- Masonry Joints on Canal Banks -->
+  <g stroke="#334155" stroke-width="1.5">
+    <line x1="20" y1="4" x2="20" y2="18" />
+    <line x1="50" y1="4" x2="50" y2="18" />
+    <line x1="80" y1="4" x2="80" y2="18" />
+    <line x1="110" y1="4" x2="110" y2="18" />
+
+    <line x1="35" y1="52" x2="35" y2="66" />
+    <line x1="65" y1="52" x2="65" y2="66" />
+    <line x1="95" y1="52" x2="95" y2="66" />
+  </g>
+
+  <!-- Deep Engineered Canal Water (平直深渠) -->
+  <rect x="0" y="18" width="120" height="34" fill="url(#canalWater)" stroke="#0369A1" stroke-width="2" />
+
+  <!-- Navigational Current Dash Line (航道標誌與航速流線) -->
+  <line x1="6" y1="35" x2="114" y2="35" stroke="#E0F2FE" stroke-width="2.5" stroke-dasharray="14,10" />
+
+  <!-- Wooden Mooring Bollards (繫船樁) -->
+  <rect x="22" y="14" width="4" height="6" rx="1" fill="#78350F" stroke="#1E1A18" stroke-width="1" />
+  <rect x="74" y="14" width="4" height="6" rx="1" fill="#78350F" stroke="#1E1A18" stroke-width="1" />
+  <rect x="44" y="50" width="4" height="6" rx="1" fill="#78350F" stroke="#1E1A18" stroke-width="1" />
+  <rect x="94" y="50" width="4" height="6" rx="1" fill="#78350F" stroke="#1E1A18" stroke-width="1" />
+</svg>

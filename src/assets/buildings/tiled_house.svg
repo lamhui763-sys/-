@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" width="120" height="100">
+  <defs>
+    <linearGradient id="tileGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#334155" />
+      <stop offset="50%" stop-color="#1E293B" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+  </defs>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="60" cy="92" rx="52" ry="7" fill="rgba(0,0,0,0.3)" />
+
+  <!-- Stone Foundation Plinth (青石台基) -->
+  <rect x="18" y="76" width="84" height="12" rx="2" fill="#64748B" stroke="#1E1A18" stroke-width="2" />
+  <line x1="18" y1="82" x2="102" y2="82" stroke="#475569" stroke-width="1.2" />
+
+  <!-- Whitewashed Brick House Walls (白粉牆) -->
+  <rect x="24" y="44" width="72" height="34" fill="#F1F5F9" stroke="#1E1A18" stroke-width="2.2" />
+
+  <!-- Timber Columns & Latticework (木構立柱穿插) -->
+  <rect x="23" y="44" width="5" height="34" fill="#582F0E" stroke="#1E1A18" stroke-width="1.2" />
+  <rect x="92" y="44" width="5" height="34" fill="#582F0E" stroke="#1E1A18" stroke-width="1.2" />
+  <rect x="57" y="44" width="6" height="34" fill="#582F0E" stroke="#1E1A18" stroke-width="1.2" />
+
+  <!-- Wooden Front Door with Copper Ring Knocker -->
+  <rect x="50" y="54" width="20" height="24" rx="1.5" fill="#78350F" stroke="#1E1A18" stroke-width="1.5" />
+  <line x1="60" y1="54" x2="60" y2="78" stroke="#451A03" stroke-width="1.2" />
+  <circle cx="56" cy="65" r="1.5" fill="#FBBF24" />
+  <circle cx="64" cy="65" r="1.5" fill="#FBBF24" />
+
+  <!-- Paper Lattice Windows with Warm Amber Glow -->
+  <rect x="32" y="52" width="16" height="16" rx="1" fill="#FEF08A" stroke="#582F0E" stroke-width="1.5" />
+  <line x1="40" y1="52" x2="40" y2="68" stroke="#582F0E" stroke-width="1" />
+  <line x1="32" y1="60" x2="48" y2="60" stroke="#582F0E" stroke-width="1" />
+
+  <rect x="74" y="52" width="16" height="16" rx="1" fill="#FEF08A" stroke="#582F0E" stroke-width="1.5" />
+  <line x1="82" y1="52" x2="82" y2="68" stroke="#582F0E" stroke-width="1" />
+  <line x1="74" y1="60" x2="90" y2="60" stroke="#582F0E" stroke-width="1" />
+
+  <!-- Red Paper Lantern under Eaves (屋檐懸掛紅燈籠) -->
+  <line x1="28" y1="36" x2="28" y2="46" stroke="#1E1A18" stroke-width="1.2" />
+  <ellipse cx="28" cy="50" rx="4.5" ry="5.5" fill="#EF4444" stroke="#991B1B" stroke-width="1" />
+  <line x1="28" y1="55.5" x2="28" y2="59" stroke="#DC2626" stroke-width="1" />
+
+  <!-- Feudal Curved Dark Tiled Roof with Upturned Eaves (歇山頂·黛瓦飛簷) -->
+  <!-- Roof Overhang Under-eaves (檐口木枋) -->
+  <path d="M 8 42 Q 60 38 112 42 L 106 36 Q 60 32 14 36 Z" fill="#78350F" stroke="#1E1A18" stroke-width="1.5" />
+
+  <!-- Main Roof Body -->
+  <path d="M 6 42 Q 60 34 114 42 Q 106 20 60 16 Q 14 20 6 42 Z" fill="url(#tileGrad)" stroke="#1E1A18" stroke-width="2.5" />
+
+  <!-- Roof Ridge (屋脊) & End Ornaments (鴟吻/脊獸) -->
+  <path d="M 18 20 Q 60 14 102 20" fill="none" stroke="#64748B" stroke-width="4" stroke-linecap="round" />
+  <path d="M 16 20 Q 12 16 14 12 Q 20 16 20 20 Z" fill="#F59E0B" stroke="#1E1A18" stroke-width="1" />
+  <path d="M 104 20 Q 108 16 106 12 Q 100 16 100 20 Z" fill="#F59E0B" stroke="#1E1A18" stroke-width="1" />
+
+  <!-- Vertical Tile Furrows (瓦壟紋理) -->
+  <g stroke="#0F172A" stroke-width="1.2" opacity="0.6">
+    <path d="M 30 20 L 22 41" />
+    <path d="M 40 18 L 36 40" />
+    <path d="M 50 17 L 49 40" />
+    <path d="M 60 16 L 60 40" />
+    <path d="M 70 17 L 71 40" />
+    <path d="M 80 18 L 84 40" />
+    <path d="M 90 20 L 98 41" />
+  </g>
+</svg>

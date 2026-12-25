@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" width="120" height="100">
+  <defs>
+    <linearGradient id="snowPeak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#E2E8F0" />
+    </linearGradient>
+    <linearGradient id="rockShade" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#64748B" />
+      <stop offset="50%" stop-color="#475569" />
+      <stop offset="100%" stop-color="#1E293B" />
+    </linearGradient>
+  </defs>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="60" cy="94" rx="54" ry="5.5" fill="rgba(0,0,0,0.35)" />
+
+  <!-- Background Secondary Peak -->
+  <polygon points="18,92 42,32 78,92" fill="#334155" stroke="#1E1A18" stroke-width="2" />
+  <polygon points="36,46 42,32 54,48" fill="url(#snowPeak)" />
+
+  <!-- Right Secondary Peak -->
+  <polygon points="56,92 88,38 114,92" fill="#334155" stroke="#1E1A18" stroke-width="2" />
+  <polygon points="80,52 88,38 98,52" fill="url(#snowPeak)" />
+
+  <!-- Main Grand Granite Mountain Peak (主峰千仞) -->
+  <polygon points="10,94 60,14 110,94" fill="url(#rockShade)" stroke="#1E1A18" stroke-width="2.5" />
+
+  <!-- Shaded Rock Ridges / Crags (石壁陰面) -->
+  <path d="M 60 14 L 62 48 L 56 68 L 60 94 L 110 94 Z" fill="#1E293B" opacity="0.65" />
+  <path d="M 60 14 L 62 48 L 56 68 L 60 94" stroke="#0F172A" stroke-width="2" fill="none" />
+
+  <!-- Pristine Snowcap (終年積雪) -->
+  <path d="M 44 40 L 60 14 L 76 40 L 70 36 L 64 42 L 58 36 L 52 42 Z" fill="url(#snowPeak)" stroke="#94A3B8" stroke-width="1.2" />
+
+  <!-- Mountain Pines & Alpine Trees at Foothills (山麓蒼松) -->
+  <polygon points="26,90 30,76 34,90" fill="#14532D" stroke="#052E16" stroke-width="1" />
+  <polygon points="38,92 43,74 48,92" fill="#166534" stroke="#052E16" stroke-width="1" />
+  <polygon points="84,92 90,72 96,92" fill="#14532D" stroke="#052E16" stroke-width="1" />
+</svg>

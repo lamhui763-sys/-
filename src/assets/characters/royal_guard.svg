@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 120" width="90" height="120">
+  <defs>
+    <linearGradient id="armorGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#475569" />
+      <stop offset="50%" stop-color="#1E293B" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+    <linearGradient id="goldTrim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F59E0B" />
+      <stop offset="50%" stop-color="#FCD34D" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+    <linearGradient id="capeGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EF4444" />
+      <stop offset="100%" stop-color="#991B1B" />
+    </linearGradient>
+  </defs>
+
+  <!-- Ground Shadow -->
+  <ellipse cx="44" cy="112" rx="22" ry="6" fill="rgba(0,0,0,0.35)" />
+
+  <!-- Flowing Crimson Guard Cape -->
+  <path d="M 28 46 L 16 106 Q 36 102 46 106 L 58 46 Z" fill="url(#capeGrad)" stroke="#1E1A18" stroke-width="2" />
+
+  <!-- Armored Legs & Iron Greaves -->
+  <rect x="30" y="88" width="9" height="22" rx="2" fill="#334155" stroke="#1E1A18" stroke-width="1.8" />
+  <rect x="47" y="88" width="9" height="22" rx="2" fill="#334155" stroke="#1E1A18" stroke-width="1.8" />
+  <!-- Iron Sabatons / Boots -->
+  <path d="M 28 108 L 41 108 L 42 113 L 26 113 Z" fill="#0F172A" stroke="#1E1A18" stroke-width="1.5" />
+  <path d="M 45 108 L 58 108 L 59 113 L 43 113 Z" fill="#0F172A" stroke="#1E1A18" stroke-width="1.5" />
+
+  <!-- Lamellar Cuirass & Iron Breastplate -->
+  <path d="M 29 44 L 25 88 L 61 88 L 57 44 Z" fill="url(#armorGrad)" stroke="#1E1A18" stroke-width="2.2" />
+  <!-- Gold trim on chest -->
+  <path d="M 29 44 L 43 70 L 57 44" fill="none" stroke="url(#goldTrim)" stroke-width="3" />
+  <!-- Heart-protecting Mirror (護心鏡) -->
+  <circle cx="43" cy="62" r="7" fill="url(#goldTrim)" stroke="#1E1A18" stroke-width="1.5" />
+  <circle cx="43" cy="62" r="4.5" fill="#FEF08A" />
+
+  <!-- Lamellar Scale Texture -->
+  <g stroke="#94A3B8" stroke-width="1" opacity="0.6">
+    <line x1="28" y1="76" x2="58" y2="76" />
+    <line x1="27" y1="82" x2="59" y2="82" />
+  </g>
+
+  <!-- Crimson Sash & Heavy Leather Belt -->
+  <rect x="26" y="84" width="34" height="6" fill="#DC2626" stroke="#1E1A18" stroke-width="1.2" />
+  <rect x="39" y="83" width="8" height="8" rx="1" fill="#F59E0B" stroke="#78350F" stroke-width="1" />
+
+  <!-- Armored Shoulders (Pauldrons) -->
+  <path d="M 28 44 Q 18 42 18 56 Q 28 60 30 52 Z" fill="#475569" stroke="#1E1A18" stroke-width="2" />
+  <path d="M 18 48 L 26 54" stroke="url(#goldTrim)" stroke-width="2" />
+  <path d="M 58 44 Q 68 42 68 56 Q 58 60 56 52 Z" fill="#475569" stroke="#1E1A18" stroke-width="2" />
+  <path d="M 68 48 L 60 54" stroke="url(#goldTrim)" stroke-width="2" />
+
+  <!-- Gleaming Halberd / Spear (方天畫戟 / 點鋼矛) -->
+  <!-- Long Shaft -->
+  <line x1="72" y1="8" x2="72" y2="114" stroke="#78350F" stroke-width="3.5" stroke-linecap="round" />
+  <line x1="72.5" y1="8" x2="72.5" y2="114" stroke="#1E1A18" stroke-width="1" stroke-dasharray="8,8" />
+  <!-- Spear Head Blade -->
+  <path d="M 72 2 L 77 22 L 67 22 Z" fill="#E2E8F0" stroke="#1E1A18" stroke-width="1.8" />
+  <line x1="72" y1="2" x2="72" y2="22" stroke="#94A3B8" stroke-width="1.5" />
+  <!-- Crescent Moon Halberd Blade (月牙刃) -->
+  <path d="M 72 14 Q 85 10 82 24 Q 75 22 72 22" fill="#E2E8F0" stroke="#1E1A18" stroke-width="1.5" />
+  <!-- Red Tassel under Spearhead -->
+  <path d="M 70 23 C 66 28 70 32 72 35 C 74 32 78 28 74 23 Z" fill="#DC2626" stroke="#991B1B" stroke-width="1" />
+
+  <!-- Left Arm Holding Shield -->
+  <ellipse cx="22" cy="68" rx="10" ry="14" fill="#991B1B" stroke="url(#goldTrim)" stroke-width="2.5" />
+  <circle cx="22" cy="68" r="4.5" fill="url(#goldTrim)" stroke="#1E1A18" stroke-width="1.2" />
+
+  <!-- Right Arm Clenching Spear -->
+  <path d="M 58 54 L 72 64" stroke="#334155" stroke-width="6" stroke-linecap="round" />
+  <!-- Gauntlet Hand -->
+  <circle cx="72" cy="64" r="4" fill="#F59E0B" stroke="#1E1A18" stroke-width="1.5" />
+
+  <!-- Head & Resolute Face -->
+  <ellipse cx="43" cy="30" rx="10" ry="11" fill="#FCE7D0" stroke="#1E1A18" stroke-width="2" />
+  <!-- Eyes & Eyebrows -->
+  <path d="M 37 28 L 41 27 M 45 27 L 49 28" stroke="#1E1A18" stroke-width="2" stroke-linecap="round" />
+  <circle cx="39" cy="30" r="1.3" fill="#1E1A18" />
+  <circle cx="47" cy="30" r="1.3" fill="#1E1A18" />
+
+  <!-- Guard Helmet with Red Plume (赤翎鐵胄) -->
+  <path d="M 32 24 Q 43 14 54 24 L 54 28 L 32 28 Z" fill="#334155" stroke="#1E1A18" stroke-width="2" />
+  <!-- Gold Rim on Helmet -->
+  <rect x="31" y="24" width="24" height="3" rx="1" fill="url(#goldTrim)" />
+  <!-- Cheek Guards -->
+  <path d="M 33 26 L 33 34 L 37 32 Z" fill="#475569" stroke="#1E1A18" stroke-width="1" />
+  <path d="M 53 26 L 53 34 L 49 32 Z" fill="#475569" stroke="#1E1A18" stroke-width="1" />
+  <!-- Helmet Peak / Spike -->
+  <line x1="43" y1="16" x2="43" y2="8" stroke="#F59E0B" stroke-width="2.5" />
+  <!-- Crimson Crest Plume -->
+  <path d="M 43 12 Q 36 2 46 -2 Q 52 4 43 14 Z" fill="#DC2626" stroke="#991B1B" stroke-width="1.2" />
+</svg>

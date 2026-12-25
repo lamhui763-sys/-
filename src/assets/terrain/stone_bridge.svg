@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 70" width="120" height="70">
+  <!-- River beneath bridge -->
+  <rect x="0" y="18" width="120" height="36" fill="#0EA5E9" opacity="0.85" />
+  <path d="M 6 32 Q 30 28 54 32 M 66 42 Q 90 38 114 42" stroke="#BAE6FD" stroke-width="2" fill="none" />
+  <!-- Arch Bridge Body -->
+  <path d="M 8 54 L 8 34 Q 60 6 112 34 L 112 54 L 94 54 Q 60 22 26 54 Z" fill="#CBD5E1" stroke="#1E1A18" stroke-width="2.2" />
+  <!-- Stone Parapet Posts -->
+  <path d="M 10 34 Q 60 8 110 34" stroke="#64748B" stroke-width="4" fill="none" />
+  <path d="M 10 29 Q 60 3 110 29" stroke="#F1F5F9" stroke-width="2" fill="none" />
+  <rect x="14" y="25" width="5" height="9" fill="#94A3B8" stroke="#1E1A18" stroke-width="1" />
+  <rect x="36" y="14" width="5" height="9" fill="#94A3B8" stroke="#1E1A18" stroke-width="1" />
+  <rect x="58" y="10" width="5" height="9" fill="#94A3B8" stroke="#1E1A18" stroke-width="1" />
+  <rect x="80" y="14" width="5" height="9" fill="#94A3B8" stroke="#1E1A18" stroke-width="1" />
+  <rect x="101" y="25" width="5" height="9" fill="#94A3B8" stroke="#1E1A18" stroke-width="1" />
+  <!-- Arch Shadow -->
+  <path d="M 28 54 Q 60 26 92 54" stroke="#1E293B" stroke-width="2.5" fill="none" opacity="0.65" />
+</svg>

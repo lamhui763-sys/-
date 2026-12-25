@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 130" width="160" height="130">
+  <defs>
+    <linearGradient id="goldTile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="60%" stop-color="#EAB308" />
+      <stop offset="100%" stop-color="#B45309" />
+    </linearGradient>
+    <linearGradient id="marble" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#E2E8F0" />
+    </linearGradient>
+  </defs>
+
+  <!-- Shadow -->
+  <ellipse cx="80" cy="122" rx="72" ry="8" fill="rgba(0,0,0,0.35)" />
+
+  <!-- Multi-Tier White Marble Base (漢白玉台基) -->
+  <rect x="12" y="104" width="136" height="14" rx="2" fill="url(#marble)" stroke="#1E1A18" stroke-width="2" />
+  <rect x="22" y="94" width="116" height="12" rx="2" fill="url(#marble)" stroke="#1E1A18" stroke-width="2" />
+  <!-- Marble Balustrades & Carved Posts (望柱欄杆) -->
+  <g stroke="#94A3B8" stroke-width="1.5">
+    <line x1="26" y1="94" x2="26" y2="90" />
+    <line x1="42" y1="94" x2="42" y2="90" />
+    <line x1="58" y1="94" x2="58" y2="90" />
+    <line x1="102" y1="94" x2="102" y2="90" />
+    <line x1="118" y1="94" x2="118" y2="90" />
+    <line x1="134" y1="94" x2="134" y2="90" />
+  </g>
+  <!-- Imperial Central Dragon Stone Ramp (丹陛御道) -->
+  <path d="M 66 94 L 62 118 L 98 118 L 94 94 Z" fill="#DC2626" stroke="#991B1B" stroke-width="1.5" />
+  <path d="M 68 98 Q 80 106 92 98 Q 80 114 68 114" stroke="#FDE047" stroke-width="2" fill="none" />
+
+  <!-- Vermilion Hall Body & Massive Red Columns (朱漆廊柱與金殿) -->
+  <rect x="30" y="58" width="100" height="38" fill="#B91C1C" stroke="#1E1A18" stroke-width="2.4" />
+  <!-- 6 Grand Vermilion Pillars -->
+  <rect x="34" y="58" width="7" height="38" fill="#DC2626" stroke="#1E1A18" stroke-width="1.5" />
+  <rect x="52" y="58" width="7" height="38" fill="#DC2626" stroke="#1E1A18" stroke-width="1.5" />
+  <rect x="70" y="58" width="7" height="38" fill="#DC2626" stroke="#1E1A18" stroke-width="1.5" />
+  <rect x="83" y="58" width="7" height="38" fill="#DC2626" stroke="#1E1A18" stroke-width="1.5" />
+  <rect x="101" y="58" width="7" height="38" fill="#DC2626" stroke="#1E1A18" stroke-width="1.5" />
+  <rect x="119" y="58" width="7" height="38" fill="#DC2626" stroke="#1E1A18" stroke-width="1.5" />
+
+  <!-- Golden Imperial Palace Plaque (金字殿額: 乾清宮/紫宸殿) -->
+  <rect x="71" y="62" width="18" height="12" rx="1.5" fill="#1E293B" stroke="#FBBF24" stroke-width="1.5" />
+  <text x="80" y="71" font-size="6" fill="#FDE047" font-weight="bold" text-anchor="middle" font-family="sans-serif">皇宮</text>
+
+  <!-- Golden Throne Hall Doors (雙開雕花金扉) -->
+  <rect x="68" y="76" width="24" height="20" fill="#78350F" stroke="#F59E0B" stroke-width="1.5" />
+  <line x1="80" y1="76" x2="80" y2="96" stroke="#F59E0B" stroke-width="1.5" />
+  <circle cx="76" cy="86" r="1.5" fill="#FDE047" />
+  <circle cx="84" cy="86" r="1.5" fill="#FDE047" />
+
+  <!-- Lower Eaves (下重檐) -->
+  <path d="M 16 58 Q 80 50 144 58 Q 134 44 80 40 Q 26 44 16 58 Z" fill="url(#goldTile)" stroke="#1E1A18" stroke-width="2.5" />
+  <!-- Lower Eaves Dougong Brackets (斗栱層) -->
+  <g fill="#047857" stroke="#1E1A18" stroke-width="1">
+    <rect x="32" y="54" width="8" height="4" />
+    <rect x="50" y="54" width="8" height="4" />
+    <rect x="68" y="54" width="8" height="4" />
+    <rect x="84" y="54" width="8" height="4" />
+    <rect x="102" y="54" width="8" height="4" />
+    <rect x="120" y="54" width="8" height="4" />
+  </g>
+
+  <!-- Upper Pavilion Floor (上重樓閣) -->
+  <rect x="42" y="32" width="76" height="14" fill="#B91C1C" stroke="#1E1A18" stroke-width="2" />
+  <g fill="#FEF08A" stroke="#78350F" stroke-width="1">
+    <rect x="48" y="34" width="10" height="9" />
+    <rect x="64" y="34" width="10" height="9" />
+    <rect x="86" y="34" width="10" height="9" />
+    <rect x="102" y="34" width="10" height="9" />
+  </g>
+
+  <!-- Upper Grand Imperial Eaves (上重檐·廡殿頂) -->
+  <path d="M 6 34 Q 80 24 154 34 Q 140 10 80 6 Q 20 10 6 34 Z" fill="url(#goldTile)" stroke="#1E1A18" stroke-width="2.8" />
+
+  <!-- Imperial Main Ridge & Golden Chiwen Dragons (正脊與金鴟吻) -->
+  <path d="M 28 10 Q 80 4 132 10" stroke="#CA8A04" stroke-width="5" fill="none" stroke-linecap="round" />
+  <path d="M 26 10 Q 20 4 24 0 Q 32 4 32 10 Z" fill="#FDE047" stroke="#B45309" stroke-width="1.5" />
+  <path d="M 134 10 Q 140 4 136 0 Q 128 4 128 10 Z" fill="#FDE047" stroke="#B45309" stroke-width="1.5" />
+  <!-- Jewel at Ridge Peak (寶頂) -->
+  <circle cx="80" cy="5" r="4.5" fill="#DC2626" stroke="#FDE047" stroke-width="1.5" />
+
+  <!-- Ridge Tile Grooves -->
+  <g stroke="#92400E" stroke-width="1.2" opacity="0.6">
+    <path d="M 38 10 L 26 32" />
+    <path d="M 52 8 L 44 31" />
+    <path d="M 66 7 L 62 30" />
+    <path d="M 80 6 L 80 30" />
+    <path d="M 94 7 L 98 30" />
+    <path d="M 108 8 L 116 31" />
+    <path d="M 122 10 L 134 32" />
+  </g>
+</svg>

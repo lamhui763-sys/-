@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" width="120" height="90">
+  <!-- Ground Shadow -->
+  <ellipse cx="60" cy="84" rx="54" ry="6" fill="rgba(0,0,0,0.28)" />
+
+  <!-- Mud Bathing Patch (泥浴水池) -->
+  <ellipse cx="78" cy="62" rx="28" ry="16" fill="#78350F" stroke="#451A03" stroke-width="2" />
+  <ellipse cx="78" cy="62" rx="20" ry="10" fill="#582F0E" opacity="0.7" />
+
+  <!-- Wooden Sheltered Pig Shed on Left (瓦頂木構豬圈食棚) -->
+  <rect x="12" y="34" width="46" height="36" fill="#78350F" stroke="#1E1A18" stroke-width="2" />
+  <!-- Straw Bedding inside -->
+  <rect x="16" y="52" width="38" height="14" fill="#FDE047" opacity="0.6" />
+  <!-- Tiled Awning Roof on Shed -->
+  <path d="M 6 34 L 35 18 L 64 34 Z" fill="#334155" stroke="#1E1A18" stroke-width="2.2" />
+
+  <!-- Wooden Trough with Swill (食槽) -->
+  <rect x="22" y="66" width="30" height="10" rx="2" fill="#582F0E" stroke="#1E1A18" stroke-width="1.5" />
+  <rect x="24" y="68" width="26" height="4" fill="#84CC16" />
+
+  <!-- Timber Post & Rail Fence (原木圍欄) -->
+  <g stroke="#78350F" stroke-width="2.5" stroke-linecap="round">
+    <line x1="8" y1="52" x2="112" y2="52" />
+    <line x1="8" y1="68" x2="112" y2="68" />
+    <!-- Fence Posts -->
+    <line x1="12" y1="46" x2="12" y2="76" stroke-width="3.5" />
+    <line x1="56" y1="46" x2="56" y2="76" stroke-width="3.5" />
+    <line x1="84" y1="46" x2="84" y2="76" stroke-width="3.5" />
+    <line x1="112" y1="46" x2="112" y2="76" stroke-width="3.5" />
+  </g>
+
+  <!-- Cute Plump Pink Pig 1 in mud (快樂大粉豬) -->
+  <g transform="translate(74, 52)">
+    <!-- Body -->
+    <ellipse cx="10" cy="10" rx="12" ry="9" fill="#F9A8D4" stroke="#BE185D" stroke-width="1.5" />
+    <!-- Head -->
+    <circle cx="2" cy="8" r="6" fill="#F9A8D4" stroke="#BE185D" stroke-width="1.2" />
+    <!-- Snout -->
+    <ellipse cx="-2" cy="9" rx="3.5" ry="2.5" fill="#F472B6" stroke="#BE185D" stroke-width="1" />
+    <circle cx="-3" cy="9" r="0.6" fill="#831843" /><circle cx="-1" cy="9" r="0.6" fill="#831843" />
+    <!-- Eye & Ear -->
+    <circle cx="2" cy="6" r="0.8" fill="#1E1A18" />
+    <path d="M 5 3 L 8 0 L 8 5 Z" fill="#F472B6" stroke="#BE185D" stroke-width="0.8" />
+    <!-- Curly Tail -->
+    <path d="M 22 8 Q 26 5 24 3 Q 22 5 26 7" stroke="#BE185D" stroke-width="1.5" fill="none" stroke-linecap="round" />
+  </g>
+
+  <!-- Smaller Piglet 2 feeding near trough -->
+  <g transform="translate(32, 60)">
+    <ellipse cx="6" cy="6" rx="8" ry="6" fill="#FBCFE8" stroke="#BE185D" stroke-width="1.2" />
+    <circle cx="0" cy="6" r="4" fill="#FBCFE8" stroke="#BE185D" stroke-width="1" />
+    <circle cx="-1" cy="5" r="0.6" fill="#1E1A18" />
+  </g>
+</svg>

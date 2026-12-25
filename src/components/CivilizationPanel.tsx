@@ -13,6 +13,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { isSlaveryAbolishedEra } from '../shared/feudal';
 import {
   analyzeIslandShortages,
   BIOME_DEFINITIONS,
@@ -37,6 +38,7 @@ import {
   SHIP_DEFINITIONS,
   SLAVE_WORKFLOW_DEFINITIONS,
 } from '../shared/rules';
+import { computeTalentBonuses } from '../shared/talent';
 import type {
   CivilizationTreasury,
   CraftAction,
@@ -127,19 +129,22 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiAdviceText, setAiAdviceText] = useState<string | null>(null);
 
-  useEffect(() => {
-    setTab(initialTab);
-  }, [initialTab]);
-
   const era = island.civilization.era;
+  const slaveryAbolished = isSlaveryAbolishedEra(era);
+
+  useEffect(() => {
+    setTab(slaveryAbolished && initialTab === 'slaves' ? 'eras' : initialTab);
+  }, [initialTab, slaveryAbolished]);
+
   const eraIdx = getEraIndex(era);
   const eraMeta = ERA_DEFINITIONS[era];
   const advStatus = checkEraAdvancement(island);
   const profCheck = canSelectProfession(era, me.role);
-  const myFleetPower = computePlayerFleetPower(me, era);
+  const civ = island.civilization;
+  const talentBonuses = computeTalentBonuses(civ.talentMarket);
+  const myFleetPower = computePlayerFleetPower(me, era, talentBonuses.navalPct);
   const myIslandDefense = computeIslandDefensePower(island);
   const players = Object.values(island.players);
-  const civ = island.civilization;
   const hasOfficer = Boolean(civ.officerId);
   const isLord = !civ.lordId || civ.lordId === me.id;
   const isOfficer = civ.officerId === me.id;
@@ -149,7 +154,8 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
     island.environment.season,
     hasOfficer,
     civ.seniorOverseers ?? 0,
-    civ.aiFocusResource ?? 'all'
+    civ.aiFocusResource ?? 'all',
+    talentBonuses
   );
   const seniorReq = getNextSeniorOverseerRequirement(civ.seniorOverseers ?? 0);
   const upgradeCheck = canUpgradeSlaveToSeniorOverseer({
@@ -160,7 +166,14 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
   });
   const shortageAnalysis = analyzeIslandShortages(island);
   const economyReport = computeIslandEconomyReport(island);
-  const safeHistoryLogs = Array.isArray(civ.historyLogs) && civ.historyLogs.length > 0 ? civ.historyLogs : [];
+  const safeHistoryLogs = Array.isArray(civ.historyLogs) && civ.historyLogs.length > 0
+    ? Array.from(
+        civ.historyLogs.reduce((map, entry) => {
+          map.set(entry.day, entry);
+          return map;
+        }, new Map<number, (typeof civ.historyLogs)[number]>()).values()
+      ).sort((a, b) => a.day - b.day)
+    : [];
 
   const handleTriggerAiAdvisor = async () => {
     setAiLoading(true);
@@ -242,7 +255,7 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
             ['eras', '時代進程'],
             ['professions', '社會分工'],
             ['naval', '造船遠征'],
-            ['slaves', '奴隸所'],
+            ...(slaveryAbolished ? [] : [['slaves', '奴隸所'] as const]),
             ['economy', '經濟'],
             ['history', '戰績圖表'],
           ] as const
@@ -701,7 +714,7 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
           </>
         )}
 
-        {tab === 'slaves' && (
+        {tab === 'slaves' && !slaveryAbolished && (
           <>
             {/* Slave Camp Overview & Purchase */}
             <section
@@ -802,7 +815,10 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
                         : 'text-[#F6C445] font-bold'
                     }
                   >
-                    {civ.slaveTasksCompleted} / {seniorReq.requiredTasks} 次
+                    已完成 {civ.slaveTasksCompleted.toLocaleString()} 次
+                    <span className="block text-[10px] font-normal text-[#C4B28F]">
+                      晉升門檻 {seniorReq.requiredTasks} 次{civ.slaveTasksCompleted >= seniorReq.requiredTasks ? '・已達標' : ''}
+                    </span>
                   </div>
                 </div>
                 <div className="rounded-lg bg-[#1A1512] border border-[#D9C7A3]/15 px-2.5 py-1.5">
@@ -828,11 +844,24 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
               data-testid="automation-task-manager"
               className="rounded-xl bg-[#120E0D] border border-[#D9C7A3]/20 p-3.5 space-y-2.5"
             >
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold text-[#F6C445]">自動化任務管理器（優先工作流）</h3>
-                <span className="text-[11px] text-[#86EFAC] font-mono-num">
-                  目前：{SLAVE_WORKFLOW_DEFINITIONS[civ.activeSlaveTask].name}
-                </span>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold text-[#F6C445]">自動化任務管理器（優先工作流）</h3>
+                  <span className="text-[11px] text-[#86EFAC] font-mono-num">
+                    目前：{SLAVE_WORKFLOW_DEFINITIONS[civ.activeSlaveTask].name}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#C4B28F] leading-snug">
+                  每 10 秒結算一次，總產出<strong className="text-[#EFE3C8]">一半入在線玩家背包、一半入部落國庫</strong>。切換不同工作流會只產出對應資源：
+                </p>
+                {activeEff.talentBonusNote && (
+                  <p
+                    data-testid="civ-talent-bonus-note"
+                    className="text-[11px] text-[#86EFAC] bg-[#16291D] border border-[#52B788]/40 rounded-lg px-2 py-1 mt-1"
+                  >
+                    🧑‍💼 部門主管額外加成（疊加於官員與督導之上）：{activeEff.talentBonusNote}
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 {(['gathering', 'repair', 'storage'] as const).map((wfId) => {
@@ -844,7 +873,8 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
                     island.environment.season,
                     hasOfficer,
                     civ.seniorOverseers,
-                    wfId === civ.activeSlaveTask ? (civ.aiFocusResource ?? 'all') : 'all'
+                    wfId === civ.activeSlaveTask ? (civ.aiFocusResource ?? 'all') : 'all',
+                    talentBonuses
                   );
                   return (
                     <div
@@ -864,6 +894,9 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
                           <div className="text-[11px] font-mono-num text-[#86EFAC]">
                             {civ.slaves > 0 ? '實時產出：' : '預估 1 奴隸產出：'}
                             {wfEff.headline}
+                          </div>
+                          <div className="text-[10px] text-[#A89B86] mt-0.5 leading-snug">
+                            {meta.description}
                           </div>
                         </div>
                         <button
@@ -973,9 +1006,19 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
             >
               {(() => {
                 const logs = [...(civ.slaveLogs ?? [])].reverse();
-                const stallCount = logs.filter((l) => l.status === 'stall' || Boolean(l.stallReason)).length;
+                const stallCount = logs.filter((l) => l.status === 'stall').length;
                 const liveCheck = buildSlaveLogEntry(island, activeEff);
-                const totals = (civ.slaveLogs ?? []).reduce(
+                const efficiencyTip =
+                  civ.slaves > 0 && liveCheck.status !== 'stall'
+                    ? activeEff.seniorOverseers > 0 && activeEff.slaves - activeEff.seniorOverseers > activeEff.seniorCapacity
+                      ? `超額提示：${activeEff.slaves - activeEff.seniorOverseers} 名基礎奴隸超出高級督導上限 (${activeEff.seniorCapacity} 名)，部分效率未滿載`
+                      : activeEff.slaves >= 3 && activeEff.seniorOverseers === 0 && !civ.officerId
+                        ? '尚未任命官員或晉升高級督導，提升管理層級可額外增加產出（不影響正常入庫）。'
+                        : activeEff.seasonMultiplier < 1
+                          ? `目前季節倍率 ×${activeEff.seasonMultiplier}，採集速度略為放緩。`
+                          : null
+                    : null;
+                const rollingTotals = (civ.slaveLogs ?? []).reduce(
                   (acc, entry) => ({
                     wood: acc.wood + (entry.gains.wood ?? 0),
                     stone: acc.stone + (entry.gains.stone ?? 0),
@@ -985,6 +1028,15 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
                   }),
                   { wood: 0, stone: 0, food: 0, water: 0, iron: 0 }
                 );
+                const totals = civ.slaveLifetimeTotals
+                  ? {
+                      wood: Math.max(civ.slaveLifetimeTotals.wood, rollingTotals.wood),
+                      stone: Math.max(civ.slaveLifetimeTotals.stone, rollingTotals.stone),
+                      food: Math.max(civ.slaveLifetimeTotals.food, rollingTotals.food),
+                      water: Math.max(civ.slaveLifetimeTotals.water, rollingTotals.water),
+                      iron: Math.max(civ.slaveLifetimeTotals.iron, rollingTotals.iron),
+                    }
+                  : rollingTotals;
                 return (
                   <>
                     <div className="flex items-center justify-between gap-2">
@@ -1025,7 +1077,7 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
                     </div>
 
                     {/* Current Status / Stall Anomaly Banner */}
-                    {liveCheck.stallReason && (
+                    {liveCheck.status === 'stall' && liveCheck.stallReason ? (
                       <div
                         data-testid="slave-stall-alert"
                         className="rounded-lg bg-[#3B1618] border border-[#F87171]/50 px-3 py-2 flex items-center justify-between gap-2 text-xs"
@@ -1034,8 +1086,7 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
                           <span className="font-bold text-[#FCA5A5]">⚠️ 異常停滯警示：</span>
                           {liveCheck.stallReason}
                         </div>
-                        {liveCheck.status === 'stall' &&
-                          civ.slaves > 0 &&
+                        {civ.slaves > 0 &&
                           civ.activeSlaveTask === 'repair' &&
                           (isLord || isOfficer) && (
                             <button
@@ -1047,7 +1098,15 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
                             </button>
                           )}
                       </div>
-                    )}
+                    ) : efficiencyTip ? (
+                      <div
+                        data-testid="slave-efficiency-tip"
+                        className="rounded-lg bg-[#17222B] border border-[#38BDF8]/35 px-3 py-2 text-xs text-[#BAE6FD] leading-snug"
+                      >
+                        <span className="font-bold text-[#7DD3FC]">💡 效率建議：</span>
+                        {efficiencyTip}
+                      </div>
+                    ) : null}
 
                     {/* Chronological Log Feed */}
                     {logs.length === 0 ? (
@@ -1123,8 +1182,13 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
                                 )}
                               </div>
                               {entry.stallReason && (
-                                <div className="text-[10px] text-[#FCA5A5]">
-                                  ⚠️ {entry.stallReason}
+                                <div
+                                  className={`text-[10px] ${
+                                    entry.status === 'stall' ? 'text-[#FCA5A5]' : 'text-[#93C5FD]'
+                                  }`}
+                                >
+                                  {entry.status === 'stall' ? '⚠️ ' : '💡 '}
+                                  {entry.stallReason}
                                 </div>
                               )}
                             </div>
@@ -1211,12 +1275,14 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
                   {economyReport.verdictTitle}
                 </h3>
                 <span className="px-2 py-0.5 rounded bg-[#120E0D]/80 text-[11px] font-mono-num text-[#EFE3C8] whitespace-nowrap">
-                  人口 {economyReport.population} + 奴隸 {economyReport.slaveCount}
+                  {slaveryAbolished
+                    ? `自由百姓 ${economyReport.population} 人（已廢奴改稅）`
+                    : `人口 ${economyReport.population} + 奴隸 ${economyReport.slaveCount}`}
                 </span>
               </div>
               <p className="text-xs text-[#EFE3C8]/90 leading-relaxed">{economyReport.verdictDetail}</p>
               <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                {civ.activeSlaveTask !== 'storage' && civ.slaves > 0 && (
+                {!slaveryAbolished && civ.activeSlaveTask !== 'storage' && civ.slaves > 0 && (
                   <button
                     type="button"
                     disabled={!isLord && !isOfficer}
@@ -1235,13 +1301,15 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
                     擴建海岸漁網 Lv.{island.structures.fishTrapLevel + 1}
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setTab('slaves')}
-                  className="px-2.5 py-1 rounded-lg bg-[#1A1512] hover:bg-[#28201B] border border-[#D9C7A3]/20 text-[#C4B28F] text-[11px] cursor-pointer"
-                >
-                  前往奴隸所調度
-                </button>
+                {!slaveryAbolished && (
+                  <button
+                    type="button"
+                    onClick={() => setTab('slaves')}
+                    className="px-2.5 py-1 rounded-lg bg-[#1A1512] hover:bg-[#28201B] border border-[#D9C7A3]/20 text-[#C4B28F] text-[11px] cursor-pointer"
+                  >
+                    前往奴隸所調度
+                  </button>
+                )}
               </div>
             </section>
 
@@ -1424,7 +1492,9 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
                   {civ.territoryDays} 天
                 </div>
                 <div className="text-[10px] font-mono-num text-[#C4B28F]">
-                  總消耗 {civ.totalConsumption} · 奴隸 {civ.slaves}
+                  {slaveryAbolished
+                    ? `總消耗 ${civ.totalConsumption} · 自由民納稅制`
+                    : `總消耗 ${civ.totalConsumption} · 奴隸 ${civ.slaves}`}
                 </div>
               </div>
             </section>
@@ -1474,7 +1544,7 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
               className="rounded-xl bg-[#120E0D] border border-[#D9C7A3]/20 p-3.5 space-y-2"
             >
               <h3 className="text-xs font-bold text-[#7DD3FC]">
-                物資消耗趨勢、國庫儲備與奴隸規模變化
+                {slaveryAbolished ? '物資消耗趨勢與國庫儲備變化' : '物資消耗趨勢、國庫儲備與奴隸規模變化'}
               </h3>
               <div className="w-full h-[185px]">
                 <ResponsiveContainer width="100%" height="100%" minWidth={240} minHeight={160}>
@@ -1507,14 +1577,16 @@ export const CivilizationPanel: React.FC<CivilizationPanelProps> = ({
                       fill="#EF4444"
                       fillOpacity={0.18}
                     />
-                    <Area
-                      type="monotone"
-                      dataKey="slaves"
-                      name="奴隸人數"
-                      stroke="#D99B38"
-                      fill="#D99B38"
-                      fillOpacity={0.25}
-                    />
+                    {!slaveryAbolished && (
+                      <Area
+                        type="monotone"
+                        dataKey="slaves"
+                        name="奴隸人數"
+                        stroke="#D99B38"
+                        fill="#D99B38"
+                        fillOpacity={0.25}
+                      />
+                    )}
                   </AreaChart>
                 </ResponsiveContainer>
               </div>

@@ -13,6 +13,8 @@ export const PauseModal: React.FC<PauseModalProps> = ({
   onCopyInvite,
   onReturnTitle,
 }) => {
+  const [confirmExit, setConfirmExit] = React.useState(false);
+
   return (
     <div
       role="dialog"
@@ -23,7 +25,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
       <div className="hud-surface-warm rounded-2xl max-w-sm w-full p-6 space-y-4">
         <h2 className="font-display text-2xl font-bold text-[#EFE3C8]">暫停求生</h2>
         <p className="text-sm text-[#C4B28F]">
-          荒島晝夜仍在無情流逝，天黑前記得點燃火把或守護營火。
+          單人時世界晝夜、饑渴與奴隸結算已同步暫停；點擊「繼續求生」即恢復運作。
         </p>
         <div className="flex flex-col gap-2.5 pt-1">
           <button
@@ -40,13 +42,32 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           >
             複製聯機邀請連結
           </button>
-          <button
-            type="button"
-            onClick={onReturnTitle}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#15110F] hover:bg-[#221B18] border border-[#D9C7A3]/15 text-[#C4B28F] font-medium text-sm cursor-pointer"
-          >
-            離開島嶼返回主畫面
-          </button>
+          {!confirmExit ? (
+            <button
+              type="button"
+              onClick={() => setConfirmExit(true)}
+              className="w-full py-2.5 px-4 rounded-xl bg-[#15110F] hover:bg-[#221B18] border border-[#D9C7A3]/15 text-[#C4B28F] font-medium text-sm cursor-pointer"
+            >
+              離開島嶼返回主畫面
+            </button>
+          ) : (
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={onReturnTitle}
+                className="flex-1 py-2.5 px-3 rounded-xl bg-[#7F1D1D] hover:bg-[#991B1B] border border-[#FCA5A5]/50 text-[#FEE2E2] font-bold text-xs cursor-pointer"
+              >
+                確認返回主畫面
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmExit(false)}
+                className="px-4 py-2.5 rounded-xl bg-[#251E1B] border border-[#D9C7A3]/25 text-[#EFE3C8] text-xs cursor-pointer"
+              >
+                取消
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -176,6 +197,10 @@ export const GuideModal: React.FC<GuideModalProps> = ({ onClose }) => {
 interface GameOverModalProps {
   player: Player | null;
   population: number;
+  heirName?: string | null;
+  officerName?: string | null;
+  respawning?: boolean;
+  respawnError?: string | null;
   onRespawn: (gender: Gender) => void;
   onReturnTitle: () => void;
 }
@@ -183,6 +208,10 @@ interface GameOverModalProps {
 export const GameOverModal: React.FC<GameOverModalProps> = ({
   player,
   population,
+  heirName = null,
+  officerName = null,
+  respawning = false,
+  respawnError = null,
   onRespawn,
   onReturnTitle,
 }) => {
@@ -193,6 +222,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="求生結束"
+      data-testid="gameover-modal"
       className="fixed inset-0 z-40 flex items-center justify-center bg-[#0C0A09]/86 p-4 pointer-events-auto"
     >
       <div className="hud-surface-warm rounded-2xl max-w-md w-full p-6 space-y-4">
@@ -222,28 +252,63 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           </div>
         </div>
 
+        <div className="rounded-xl bg-[#1C1613] border border-[#D99B38]/35 px-3 py-2 text-xs text-[#EFE3C8] leading-relaxed space-y-1">
+          <div>
+            <span className="font-bold text-[#FDE047]">重生說明：</span>
+            會遺失 <strong>30% 背包物資</strong>；但 <strong>70% 背包物資、工具裝備、部落國庫、所有建築、技能與船艦</strong>都會完整保留。
+          </div>
+          <div className="text-[#BAE6FD]">
+            <span className="font-bold">繼承安排：</span>
+            {heirName
+              ? `將由您指定的繼承人「${heirName}」暫代主持領地政務，重生後可立即復職。`
+              : officerName
+                ? `暫未指定繼承人，將由現任官員「${officerName}」代管領地事務。`
+                : '暫未指定繼承人，領地與國庫將保留待您重生後親自執掌（可在人才管理指定繼承人）。'}
+          </div>
+        </div>
+
+        {respawnError && (
+          <div
+            role="alert"
+            data-testid="respawn-error"
+            className="rounded-xl bg-[#450A0A]/95 border border-[#F87171]/60 px-3 py-2 text-xs font-semibold text-[#FECACA]"
+          >
+            ⚠️ {respawnError}
+          </div>
+        )}
+
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={() => setNextGender('male')}
-            className={`py-2 rounded-lg text-xs font-medium border cursor-pointer ${
+            disabled={respawning}
+            data-testid="respawn-male-btn"
+            onClick={() => {
+              setNextGender('male');
+              onRespawn('male');
+            }}
+            className={`py-2 rounded-lg text-xs font-medium border cursor-pointer disabled:opacity-60 ${
               nextGender === 'male'
                 ? 'bg-[#355E72] border-[#93C5FD] text-white'
                 : 'bg-[#120E0D] border-[#D9C7A3]/20 text-[#C4B28F]'
             }`}
           >
-            男性重生
+            {respawning && nextGender === 'male' ? '正在重生…' : '男性重生'}
           </button>
           <button
             type="button"
-            onClick={() => setNextGender('female')}
-            className={`py-2 rounded-lg text-xs font-medium border cursor-pointer ${
+            disabled={respawning}
+            data-testid="respawn-female-btn"
+            onClick={() => {
+              setNextGender('female');
+              onRespawn('female');
+            }}
+            className={`py-2 rounded-lg text-xs font-medium border cursor-pointer disabled:opacity-60 ${
               nextGender === 'female'
                 ? 'bg-[#9E3E33] border-[#FDA4AF] text-white'
                 : 'bg-[#120E0D] border-[#D9C7A3]/20 text-[#C4B28F]'
             }`}
           >
-            女性重生
+            {respawning && nextGender === 'female' ? '正在重生…' : '女性重生'}
           </button>
         </div>
 
@@ -251,10 +316,12 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           <button
             type="button"
             data-start="true"
+            data-testid="respawn-confirm-btn"
+            disabled={respawning}
             onClick={() => onRespawn(nextGender)}
-            className="flex-1 py-2.5 px-4 rounded-xl bg-[#C94A38] hover:bg-[#DC5845] text-[#FFF8EB] font-bold text-sm cursor-pointer"
+            className="flex-1 py-2.5 px-4 rounded-xl bg-[#C94A38] hover:bg-[#DC5845] disabled:bg-[#7A352C] disabled:cursor-wait text-[#FFF8EB] font-bold text-sm cursor-pointer"
           >
-            重新登島
+            {respawning ? '正在重生…' : '重新登島'}
           </button>
           <button
             type="button"

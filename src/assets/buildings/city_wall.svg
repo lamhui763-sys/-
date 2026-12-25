@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 70" width="120" height="70">
+  <defs>
+    <linearGradient id="stoneWallGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#64748B" />
+      <stop offset="50%" stop-color="#475569" />
+      <stop offset="100%" stop-color="#334155" />
+    </linearGradient>
+  </defs>
+
+  <!-- Shadow -->
+  <ellipse cx="60" cy="65" rx="56" ry="5" fill="rgba(0,0,0,0.3)" />
+
+  <!-- Base Stone Wall Body (城牆主體厚壘) -->
+  <path d="M 6 62 L 14 26 L 106 26 L 114 62 Z" fill="url(#stoneWallGrad)" stroke="#1E1A18" stroke-width="2.5" />
+
+  <!-- Brick / Masonry Texture Lines (條石咬合) -->
+  <g stroke="#1E293B" stroke-width="1.2">
+    <line x1="12" y1="36" x2="108" y2="36" />
+    <line x1="10" y1="46" x2="110" y2="46" />
+    <line x1="8" y1="55" x2="112" y2="55" />
+
+    <!-- Staggered vertical seams -->
+    <line x1="28" y1="26" x2="28" y2="36" />
+    <line x1="56" y1="26" x2="56" y2="36" />
+    <line x1="84" y1="26" x2="84" y2="36" />
+
+    <line x1="42" y1="36" x2="42" y2="46" />
+    <line x1="70" y1="36" x2="70" y2="46" />
+    <line x1="98" y1="36" x2="98" y2="46" />
+
+    <line x1="24" y1="46" x2="24" y2="55" />
+    <line x1="52" y1="46" x2="52" y2="55" />
+    <line x1="80" y1="46" x2="80" y2="55" />
+    <line x1="104" y1="46" x2="104" y2="55" />
+  </g>
+
+  <!-- Parapet / Crenellations (垛口·雉堞) -->
+  <!-- 5 Defensive Merlon Teeth -->
+  <rect x="14" y="14" width="14" height="12" fill="#64748B" stroke="#1E1A18" stroke-width="1.8" />
+  <rect x="36" y="14" width="14" height="12" fill="#64748B" stroke="#1E1A18" stroke-width="1.8" />
+  <rect x="58" y="14" width="14" height="12" fill="#64748B" stroke="#1E1A18" stroke-width="1.8" />
+  <rect x="80" y="14" width="14" height="12" fill="#64748B" stroke="#1E1A18" stroke-width="1.8" />
+  <rect x="102" y="14" width="10" height="12" fill="#64748B" stroke="#1E1A18" stroke-width="1.8" />
+
+  <!-- Arrow Slits in Merlons (箭眼·銃眼) -->
+  <line x1="21" y1="18" x2="21" y2="23" stroke="#0F172A" stroke-width="2" />
+  <line x1="43" y1="18" x2="43" y2="23" stroke="#0F172A" stroke-width="2" />
+  <line x1="65" y1="18" x2="65" y2="23" stroke="#0F172A" stroke-width="2" />
+  <line x1="87" y1="18" x2="87" y2="23" stroke="#0F172A" stroke-width="2" />
+
+  <!-- Iron Torch Sconce & Wall Pennant (壁燈與旌旗) -->
+  <circle cx="50" cy="38" r="3" fill="#F59E0B" stroke="#1E1A18" stroke-width="1" />
+  <path d="M 50 35 L 50 31 Q 53 30 50 27 Q 47 30 50 35" fill="#EF4444" />
+
+  <!-- Red War Flag on Rampart -->
+  <line x1="106" y1="2" x2="106" y2="22" stroke="#78350F" stroke-width="2" stroke-linecap="round" />
+  <path d="M 106 2 L 120 7 L 106 12 Z" fill="#DC2626" stroke="#991B1B" stroke-width="1" />
+</svg>

@@ -1,10 +1,12 @@
 import { fbm2 } from '../shared/noise';
 import {
   BIOME_DEFINITIONS,
+  CRAFT_ITEM_GUIDES,
   createInitialEnemies,
   createInitialResources,
   distanceBetween,
   EAST_LAGOON,
+  FRONTIER_REGIONS,
   getBiomeAt,
   getCoastFactor,
   getIslandNormalizedDistance,
@@ -13,6 +15,7 @@ import {
   ISLAND_CENTER_Y,
   ISLAND_RADIUS_X,
   ISLAND_RADIUS_Y,
+  LAND_BRIDGES,
   OUTPOST_TEMPLATES,
   PROFESSION_DEFINITIONS,
   sampleClimateFields,
@@ -20,9 +23,13 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '../shared/rules';
-import type { BiomeId, Enemy, IslandState, Player, ResourceNode } from '../shared/types';
+import { COMMONER_HOUSING_TIERS } from '../shared/feudal';
+import { computeRoyalGuardEscortCount } from '../shared/governance';
+import { HILL_ZONES, MOUNTAIN_ZONES, RIVER_PATHS } from '../shared/systems';
+import { assetManager } from './assets';
+import type { BiomeId, CraftAction, Enemy, IslandState, Player, ResourceNode } from '../shared/types';
 
-const TERRAIN_CACHE_SCALE = 0.25;
+const TERRAIN_CACHE_SCALE = 0.16;
 
 interface PooledParticle {
   active: boolean;
@@ -42,10 +49,10 @@ const TITLE_PREVIEW_RESOURCES = createInitialResources();
 const TITLE_PREVIEW_ENEMIES = createInitialEnemies();
 
 const DEEP_SEA_WAVES: Array<{ x: number; y: number }> = [];
-for (let row = 0; row < 14; row++) {
-  for (let col = 0; col < 18; col++) {
-    const wx = 180 + col * 420;
-    const wy = 160 + row * 390;
+for (let row = 0; row < 22; row++) {
+  for (let col = 0; col < 30; col++) {
+    const wx = 180 + col * 430;
+    const wy = 160 + row * 410;
     if (getTerrainAt(wx, wy) === 'deep_sea') {
       DEEP_SEA_WAVES.push({ x: wx, y: wy });
     }
@@ -124,6 +131,26 @@ export class IslandRenderer {
     ctx.closePath();
   }
 
+  private traceFrontierCoastPath(
+    ctx: CanvasRenderingContext2D,
+    reg: (typeof FRONTIER_REGIONS)[number],
+    scale: number
+  ) {
+    ctx.beginPath();
+    const steps = 64;
+    for (let i = 0; i <= steps; i++) {
+      const theta = (i / steps) * Math.PI * 2;
+      const sampleX = reg.x + Math.cos(theta) * reg.rx * scale;
+      const sampleY = reg.y + Math.sin(theta) * reg.ry * scale;
+      const warp = 1 + 0.1 * fbm2(sampleX / 360, sampleY / 360, reg.x + reg.y, 2);
+      const x = reg.x + Math.cos(theta) * reg.rx * scale * warp;
+      const y = reg.y + Math.sin(theta) * reg.ry * scale * warp;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  }
+
   private ensureTerrainCache() {
     if (this.terrainCache || typeof document === 'undefined') return;
     const cacheW = Math.round(WORLD_WIDTH * TERRAIN_CACHE_SCALE);
@@ -134,9 +161,9 @@ export class IslandRenderer {
     const octx = off.getContext('2d');
     if (!octx) return;
 
-    // 1. High-resolution Perlin-Noise Biome Pixel Buffer (950x700) with smooth organic climate blending
-    const gridW = 950;
-    const gridH = 700;
+    // 1. High-resolution Perlin-Noise Biome Pixel Buffer (1120x805) with smooth organic climate blending
+    const gridW = 1120;
+    const gridH = 805;
     const gridCanvas = document.createElement('canvas');
     gridCanvas.width = gridW;
     gridCanvas.height = gridH;
@@ -250,6 +277,45 @@ export class IslandRenderer {
       octx.restore();
     }
 
+    for (const reg of FRONTIER_REGIONS) {
+      octx.save();
+      this.traceFrontierCoastPath(octx, reg, 0.985);
+      octx.strokeStyle = INK;
+      octx.lineWidth = 5;
+      octx.stroke();
+
+      this.traceFrontierCoastPath(octx, reg, 0.8);
+      octx.strokeStyle = 'rgba(22, 17, 14, 0.55)';
+      octx.lineWidth = 3.5;
+      octx.stroke();
+      octx.restore();
+    }
+
+    // Overland Stone Bridges & Causeways linking Capital & Frontier Continents
+    for (const br of LAND_BRIDGES) {
+      const bw = br.xMax - br.xMin;
+      const bh = br.yMax - br.yMin;
+      octx.save();
+      octx.fillStyle = '#9C8D73';
+      octx.strokeStyle = INK;
+      octx.lineWidth = 6;
+      octx.fillRect(br.xMin, br.yMin, bw, bh);
+      octx.strokeRect(br.xMin, br.yMin, bw, bh);
+      octx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+      octx.lineWidth = 4;
+      octx.setLineDash([28, 22]);
+      octx.beginPath();
+      if (bw > bh) {
+        octx.moveTo(br.xMin + 20, (br.yMin + br.yMax) / 2);
+        octx.lineTo(br.xMax - 20, (br.yMin + br.yMax) / 2);
+      } else {
+        octx.moveTo((br.xMin + br.xMax) / 2, br.yMin + 20);
+        octx.lineTo((br.xMin + br.xMax) / 2, br.yMax - 20);
+      }
+      octx.stroke();
+      octx.restore();
+    }
+
     // 3. Unique Hand-Drawn Biome Ground Textures across Main Continent & Satellite Islands
     const drawBiomeDetail = (rx: number, ry: number, seed: number) => {
       const biome = getBiomeAt(rx, ry);
@@ -335,6 +401,14 @@ export class IslandRenderer {
       }
     }
 
+    for (const reg of FRONTIER_REGIONS) {
+      for (let i = 0; i < 160; i++) {
+        const a = (i * 2.3999) % (Math.PI * 2);
+        const r = Math.sqrt((i + 1) / 160) * 0.84;
+        drawBiomeDetail(reg.x + Math.cos(a) * reg.rx * r, reg.y + Math.sin(a) * reg.ry * r, i);
+      }
+    }
+
     // East Lagoon (ink-rimmed)
     octx.beginPath();
     octx.ellipse(EAST_LAGOON.x, EAST_LAGOON.y, EAST_LAGOON.rx + 16, EAST_LAGOON.ry + 14, -0.15, 0, Math.PI * 2);
@@ -362,6 +436,119 @@ export class IslandRenderer {
     octx.fillStyle = '#2B7A8A';
     octx.fill();
     octx.stroke();
+
+    // 4. Real Topography: Hills (passable terraced ridges), Rivers (irrigation waterways), High Mountains (impassable peaks)
+    for (const h of HILL_ZONES) {
+      octx.save();
+      octx.fillStyle = 'rgba(116, 98, 66, 0.28)';
+      octx.beginPath();
+      octx.ellipse(h.x, h.y, h.rx, h.ry, 0, 0, Math.PI * 2);
+      octx.fill();
+      octx.strokeStyle = 'rgba(72, 56, 36, 0.48)';
+      octx.lineWidth = 4;
+      octx.stroke();
+
+      octx.fillStyle = 'rgba(136, 114, 78, 0.25)';
+      octx.beginPath();
+      octx.ellipse(h.x, h.y - 18, h.rx * 0.7, h.ry * 0.65, 0, 0, Math.PI * 2);
+      octx.fill();
+      octx.strokeStyle = 'rgba(72, 56, 36, 0.35)';
+      octx.lineWidth = 3;
+      octx.stroke();
+      octx.restore();
+    }
+
+    for (const rv of RIVER_PATHS) {
+      if (rv.points.length < 2) continue;
+      octx.save();
+      octx.lineCap = 'round';
+      octx.lineJoin = 'round';
+      // Riverbank
+      octx.strokeStyle = '#B7A273';
+      octx.lineWidth = rv.width + 26;
+      octx.beginPath();
+      rv.points.forEach((pt, idx) => (idx === 0 ? octx.moveTo(pt.x, pt.y) : octx.lineTo(pt.x, pt.y)));
+      octx.stroke();
+      // Ink edge
+      octx.strokeStyle = INK;
+      octx.lineWidth = rv.width + 8;
+      octx.beginPath();
+      rv.points.forEach((pt, idx) => (idx === 0 ? octx.moveTo(pt.x, pt.y) : octx.lineTo(pt.x, pt.y)));
+      octx.stroke();
+      // River water
+      octx.strokeStyle = '#29809E';
+      octx.lineWidth = rv.width;
+      octx.beginPath();
+      rv.points.forEach((pt, idx) => (idx === 0 ? octx.moveTo(pt.x, pt.y) : octx.lineTo(pt.x, pt.y)));
+      octx.stroke();
+      // Center flow highlight
+      octx.strokeStyle = 'rgba(186, 230, 253, 0.48)';
+      octx.lineWidth = Math.max(8, rv.width * 0.25);
+      octx.setLineDash([40, 32]);
+      octx.beginPath();
+      rv.points.forEach((pt, idx) => (idx === 0 ? octx.moveTo(pt.x, pt.y) : octx.lineTo(pt.x, pt.y)));
+      octx.stroke();
+      octx.setLineDash([]);
+      octx.restore();
+    }
+
+    for (const mt of MOUNTAIN_ZONES) {
+      octx.save();
+      // Base rocky skirt
+      octx.fillStyle = '#57534E';
+      octx.strokeStyle = INK;
+      octx.lineWidth = 6;
+      octx.beginPath();
+      octx.ellipse(mt.x, mt.y, mt.rx, mt.ry, 0, 0, Math.PI * 2);
+      octx.fill();
+      octx.stroke();
+
+      // Draw 3 layered jagged craggy mountain peaks inside zone
+      const peaks = [
+        { ox: -mt.rx * 0.36, oy: 12, w: mt.rx * 0.42, h: mt.ry * 1.15 },
+        { ox: mt.rx * 0.34, oy: 16, w: mt.rx * 0.4, h: mt.ry * 1.1 },
+        { ox: 0, oy: -6, w: mt.rx * 0.56, h: mt.ry * 1.45 },
+      ];
+      for (const pk of peaks) {
+        const px = mt.x + pk.ox;
+        const py = mt.y + pk.oy;
+        // Left sunlit slope
+        octx.fillStyle = '#78716C';
+        octx.beginPath();
+        octx.moveTo(px - pk.w, py + pk.h * 0.42);
+        octx.lineTo(px, py - pk.h * 0.68);
+        octx.lineTo(px, py + pk.h * 0.46);
+        octx.closePath();
+        octx.fill();
+        // Right shaded slope
+        octx.fillStyle = '#44403C';
+        octx.beginPath();
+        octx.moveTo(px, py - pk.h * 0.68);
+        octx.lineTo(px + pk.w, py + pk.h * 0.42);
+        octx.lineTo(px, py + pk.h * 0.46);
+        octx.closePath();
+        octx.fill();
+        // Snow cap
+        octx.fillStyle = '#E2E8F0';
+        octx.beginPath();
+        octx.moveTo(px - pk.w * 0.28, py - pk.h * 0.34);
+        octx.lineTo(px, py - pk.h * 0.68);
+        octx.lineTo(px + pk.w * 0.28, py - pk.h * 0.34);
+        octx.lineTo(px + pk.w * 0.1, py - pk.h * 0.24);
+        octx.lineTo(px - pk.w * 0.08, py - pk.h * 0.3);
+        octx.closePath();
+        octx.fill();
+        // Ink peak outline
+        octx.strokeStyle = INK;
+        octx.lineWidth = 4.5;
+        octx.beginPath();
+        octx.moveTo(px - pk.w, py + pk.h * 0.42);
+        octx.lineTo(px, py - pk.h * 0.68);
+        octx.lineTo(px + pk.w, py + pk.h * 0.42);
+        octx.stroke();
+      }
+      octx.restore();
+    }
 
     this.terrainCache = off;
   }
@@ -430,7 +617,8 @@ export class IslandRenderer {
     isTitleMode: boolean,
     nearestNodeId: string | null,
     nearestPlayerId: string | null,
-    nearestEnemyId: string | null
+    nearestEnemyId: string | null,
+    placementPreview?: { action: CraftAction; x: number; y: number } | null
   ) {
     this.ensureTerrainCache();
 
@@ -543,7 +731,7 @@ export class IslandRenderer {
     if (island) {
       const players = Object.values(island.players).sort((a, b) => a.y - b.y);
       for (const p of players) {
-        this.drawPlayer(ctx, p, timeSec, p.id === localPlayerId, p.id === nearestPlayerId, island.players);
+        this.drawPlayer(ctx, p, timeSec, p.id === localPlayerId, p.id === nearestPlayerId, island.players, island);
       }
     }
 
@@ -583,6 +771,120 @@ export class IslandRenderer {
       ctx.beginPath();
       ctx.arc(campfireX, campfireY, r, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Placement Ghost Preview (when player is placing a building)
+    if (placementPreview && !isTitleMode) {
+      const guide = CRAFT_ITEM_GUIDES[placementPreview.action];
+      const boxW = placementPreview.action === 'shelter' || placementPreview.action === 'slave_camp' || placementPreview.action === 'shipyard' ? 76 : 52;
+      const boxH = placementPreview.action === 'shelter' || placementPreview.action === 'slave_camp' || placementPreview.action === 'shipyard' ? 56 : 42;
+      const pulse = 0.72 + Math.sin(timeSec * 6) * 0.16;
+      ctx.save();
+      ctx.translate(placementPreview.x, placementPreview.y);
+      ctx.fillStyle = `rgba(246, 196, 69, ${(0.18 * pulse).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(246, 196, 69, ${(0.95 * pulse).toFixed(3)})`;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 5]);
+      ctx.fillRect(-boxW / 2, -boxH / 2, boxW, boxH);
+      ctx.strokeRect(-boxW / 2, -boxH / 2, boxW, boxH);
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(20, 16, 14, 0.88)';
+      const tipText = `點擊放置「${guide?.name.split(' ')[0] ?? '建築'}」`;
+      ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+      const tw = ctx.measureText(tipText).width;
+      ctx.fillRect(-tw / 2 - 8, -boxH / 2 - 26, tw + 16, 20);
+      ctx.fillStyle = '#FDE047';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tipText, 0, -boxH / 2 - 16);
+      ctx.restore();
+    }
+
+    // Subtle directional arrow + distance hint toward the nearest gatherable resource node
+    if (island && !isTitleMode && localPlayerId && island.players[localPlayerId]?.alive) {
+      const me = island.players[localPlayerId];
+      let guideNode: ResourceNode | null = null;
+      let guideDist = 700;
+      for (const n of island.resources) {
+        if (n.amount <= 0) continue;
+        const d = distanceBetween(me.x, me.y, n.x, n.y);
+        if (d < guideDist) {
+          guideDist = d;
+          guideNode = n;
+        }
+      }
+      if (guideNode && guideDist > 48) {
+        const angle = Math.atan2(guideNode.y - me.y, guideNode.x - me.x);
+        const orbitR = 50 + Math.sin(timeSec * 5) * 3;
+        const ax = me.x + Math.cos(angle) * orbitR;
+        const ay = me.y + Math.sin(angle) * orbitR;
+        const shortName =
+          guideNode.kind === 'tree'
+            ? '樹'
+            : guideNode.kind === 'coconut'
+              ? '椰子'
+              : guideNode.kind === 'sapling'
+                ? '樹枝'
+                : guideNode.kind === 'grass_tuft'
+                  ? '草'
+                  : guideNode.kind === 'flower'
+                    ? '花'
+                    : guideNode.kind === 'berry'
+                      ? '漿果'
+                      : guideNode.kind === 'carrot'
+                        ? '蘿蔔'
+                        : guideNode.kind === 'cactus'
+                          ? '仙人掌'
+                          : guideNode.kind === 'mushroom'
+                            ? '蘑菇'
+                            : guideNode.kind === 'reeds'
+                              ? '蘆葦'
+                              : guideNode.kind === 'spring'
+                                ? '泉'
+                                : guideNode.kind === 'flint_deposit'
+                                  ? '燧石'
+                                  : guideNode.kind === 'rock'
+                                    ? '石'
+                                    : guideNode.kind === 'iron_vein'
+                                      ? '鐵'
+                                      : guideNode.kind === 'coal_vein'
+                                        ? '煤'
+                                        : guideNode.kind === 'ice_glacier'
+                                          ? '冰'
+                                          : guideNode.kind === 'gold_vein'
+                                            ? '金'
+                                            : '魚';
+        const meters = Math.max(1, Math.round(guideDist / 20));
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.save();
+        ctx.rotate(angle);
+        ctx.fillStyle = guideNode.id === nearestNodeId ? '#86EFAC' : '#F6C445';
+        ctx.strokeStyle = '#16110E';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-6, -6);
+        ctx.lineTo(-3, 0);
+        ctx.lineTo(-6, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        const distLabel = `${shortName} ${meters}m`;
+        ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+        const lw = ctx.measureText(distLabel).width;
+        const ly = Math.sin(angle) < 0 ? -18 : 20;
+        ctx.fillStyle = 'rgba(20, 16, 14, 0.82)';
+        ctx.beginPath();
+        ctx.roundRect(-lw / 2 - 5, ly - 8, lw + 10, 16, 5);
+        ctx.fill();
+        ctx.fillStyle = guideNode.id === nearestNodeId ? '#86EFAC' : '#FDE047';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(distLabel, 0, ly);
+        ctx.restore();
+      }
     }
 
     ctx.restore();
@@ -779,6 +1081,143 @@ export class IslandRenderer {
 
   private drawStructures(ctx: CanvasRenderingContext2D, island: IslandState, timeSec: number) {
     const s = island.structures;
+    const feudal = island.civilization.feudal;
+    const roadLv = feudal?.roads?.level ?? 0;
+    const wallLv = feudal?.order?.wallLevel ?? 0;
+    const canals = feudal?.canals ?? [];
+
+    // Built Strategic Canals (stone-lined waterways boosting farming, transport & trade)
+    for (const canal of canals) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = 46;
+      ctx.beginPath();
+      ctx.moveTo(canal.fromX, canal.fromY);
+      ctx.lineTo(canal.toX, canal.toY);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#1E293B';
+      ctx.lineWidth = 38;
+      ctx.beginPath();
+      ctx.moveTo(canal.fromX, canal.fromY);
+      ctx.lineTo(canal.toX, canal.toY);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#0EA5E9';
+      ctx.lineWidth = 30;
+      ctx.beginPath();
+      ctx.moveTo(canal.fromX, canal.fromY);
+      ctx.lineTo(canal.toX, canal.toY);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.65)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([18, 20]);
+      ctx.lineDashOffset = -timeSec * 32;
+      ctx.beginPath();
+      ctx.moveTo(canal.fromX, canal.fromY);
+      ctx.lineTo(canal.toX, canal.toY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const midX = (canal.fromX + canal.toX) / 2;
+      const midY = (canal.fromY + canal.toY) / 2;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(midX - 56, midY - 26, 112, 18);
+      ctx.fillStyle = '#7DD3FC';
+      ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`🚢 ${canal.name}`, midX, midY - 17);
+      ctx.restore();
+    }
+
+    // Visible Feudal Roads connecting campfire, shelter, slave camp & south harbor shipyard
+    if (roadLv > 0) {
+      const roadW = roadLv === 3 ? 28 : roadLv === 2 ? 22 : 16;
+      const roadFill = roadLv === 3 ? '#D6C7A5' : roadLv === 2 ? '#94A3B8' : '#8A6D46';
+      const roadBorder = roadLv === 3 ? '#C99838' : roadLv === 2 ? '#475569' : '#574128';
+      const endpoints: Array<{ x: number; y: number }> = [
+        { x: s.shelterX, y: s.shelterY + 18 },
+      ];
+      if (s.slaveCampBuilt) {
+        endpoints.push({ x: s.slaveCampX, y: s.slaveCampY + 16 });
+      }
+      if (s.shipyardLevel > 0) {
+        endpoints.push({ x: ISLAND_CENTER_X, y: ISLAND_CENTER_Y + ISLAND_RADIUS_Y * 0.86 });
+      }
+      if (s.scienceBuilt) {
+        endpoints.push({ x: s.campfireX + 78, y: s.campfireY + 8 });
+      }
+      if (s.crockPotBuilt) {
+        endpoints.push({ x: s.campfireX - 58, y: s.campfireY + 8 });
+      }
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const ep of endpoints) {
+        ctx.strokeStyle = roadBorder;
+        ctx.lineWidth = roadW + 4;
+        ctx.beginPath();
+        ctx.moveTo(s.campfireX, s.campfireY + 10);
+        ctx.lineTo(ep.x, ep.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = roadFill;
+        ctx.lineWidth = roadW;
+        ctx.beginPath();
+        ctx.moveTo(s.campfireX, s.campfireY + 10);
+        ctx.lineTo(ep.x, ep.y);
+        ctx.stroke();
+
+        if (roadLv >= 2) {
+          ctx.strokeStyle = roadLv === 3 ? 'rgba(253, 224, 71, 0.55)' : 'rgba(226, 232, 240, 0.45)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash(roadLv === 3 ? [10, 8] : [5, 7]);
+          ctx.beginPath();
+          ctx.moveTo(s.campfireX, s.campfireY + 10);
+          ctx.lineTo(ep.x, ep.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Overland Stone Bridge SVG markers
+    for (const br of LAND_BRIDGES) {
+      const bx = (br.xMin + br.xMax) / 2;
+      const by = (br.yMin + br.yMax) / 2;
+      assetManager.draw(ctx, 'stone_bridge', bx, by, Math.min(180, br.xMax - br.xMin), Math.min(110, br.yMax - br.yMin));
+    }
+
+    // Subtle Fortified City Wall Ring around camp when built (with city_wall & city_gate SVGs in feudal era)
+    if (wallLv > 0) {
+      const rx = 205 + wallLv * 22;
+      const ry = 152 + wallLv * 16;
+      const cx = (s.campfireX + s.shelterX) / 2;
+      const cy = (s.campfireY + s.shelterY) / 2 + 8;
+      ctx.save();
+      ctx.strokeStyle = wallLv >= 3 ? '#F6C445' : wallLv === 2 ? '#CBD5E1' : '#94A3B8';
+      ctx.lineWidth = 5 + wallLv * 1.5;
+      ctx.setLineDash(wallLv >= 3 ? [22, 8] : [16, 10]);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (island.civilization.era === 'feudal') {
+        assetManager.draw(ctx, 'city_wall', cx - rx * 0.65, cy - ry * 0.72, 68, 44);
+        assetManager.draw(ctx, 'city_wall', cx + rx * 0.65, cy - ry * 0.72, 68, 44);
+        assetManager.draw(ctx, 'city_gate', cx, cy + ry - 8, 86, 62);
+      }
+      ctx.fillStyle = '#E2E8F0';
+      ctx.font = 'bold 10px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`🏰 城牆 Lv.${wallLv}（城內夜安）`, cx, cy - ry - 8);
+      ctx.restore();
+    }
 
     // Campfire or Stone Fire Pit
     ctx.save();
@@ -916,7 +1355,7 @@ export class IslandRenderer {
       ctx.restore();
     }
 
-    // Wooden Shelter
+    // Wooden Shelter (becomes Golden Imperial Palace SVG in Feudal era!)
     ctx.save();
     ctx.translate(s.shelterX, s.shelterY);
     if (s.shelterLevel === 0) {
@@ -927,7 +1366,28 @@ export class IslandRenderer {
       ctx.fillStyle = 'rgba(232, 215, 180, 0.85)';
       ctx.font = '11px "Noto Sans TC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(s.shelterProgress > 0 ? `木屋地基 (${s.shelterProgress}%)` : '木屋預定地', 0, 4);
+      ctx.fillText(s.shelterProgress > 0 ? `木屋地基 (${s.shelterProgress}%)` : '營地木屋位 · 需10木4石', 0, 4);
+    } else if (island.civilization.era === 'feudal') {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, 32, 66, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const drawn = assetManager.draw(ctx, 'imperial_palace', 0, -4, 146, 118);
+      if (!drawn) {
+        ctx.fillStyle = '#B45309';
+        ctx.fillRect(-42, -26, 84, 52);
+        ctx.fillStyle = '#FACC15';
+        ctx.beginPath();
+        ctx.moveTo(-54, -26);
+        ctx.lineTo(0, -56);
+        ctx.lineTo(54, -26);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = '#FDE047';
+      ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`👑 首府皇宮 Lv.${s.shelterLevel}`, 0, 52);
     } else {
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.beginPath();
@@ -1398,6 +1858,250 @@ export class IslandRenderer {
       }
       ctx.restore();
     }
+
+    // Capital Commoner Housing Quarter, Official Mansion, Market Bazaar & Barracks (SVG Sprites in Feudal Era)
+    if (feudal && feudal.housing && feudal.housing.commonerCount > 0) {
+      const tier = COMMONER_HOUSING_TIERS[Math.min(COMMONER_HOUSING_TIERS.length - 1, Math.max(0, feudal.housing.commonerLevel))];
+      const hx = s.shelterX - 135;
+      const hy = s.shelterY + 34;
+      ctx.save();
+      ctx.translate(hx, hy);
+      const showCount = Math.min(3, feudal.housing.commonerCount);
+      for (let i = 0; i < showCount; i++) {
+        const ox = (i - 1) * 44;
+        const drawn = assetManager.draw(ctx, 'tiled_house', ox, -2, 54, 48);
+        if (!drawn) {
+          ctx.fillStyle = '#785636';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.8;
+          ctx.fillRect(ox - 10, -4, 20, 14);
+          ctx.strokeRect(ox - 10, -4, 20, 14);
+        }
+      }
+      ctx.fillStyle = '#FDE68A';
+      ctx.font = '600 10px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`🏘️ ${tier.name} ×${feudal.housing.commonerCount}`, 0, 30);
+      ctx.restore();
+
+      // Official Mansion sprite
+      if (feudal.housing.officialCount > 0) {
+        const ox = s.shelterX + 145;
+        const oy = s.shelterY + 28;
+        ctx.save();
+        ctx.translate(ox, oy);
+        assetManager.draw(ctx, 'official_mansion', 0, -4, 72, 62);
+        ctx.fillStyle = '#FDE68A';
+        ctx.font = '600 10px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`🏛️ 官邸 ×${feudal.housing.officialCount}`, 0, 34);
+        ctx.restore();
+      }
+    }
+
+    // Capital Market Bazaar & Barracks sprites + Living Feudal NPCs
+    if (island.civilization.era === 'feudal') {
+      const mktX = s.campfireX + 132;
+      const mktY = s.campfireY + 95;
+      ctx.save();
+      ctx.translate(mktX, mktY);
+      assetManager.draw(ctx, 'market_bazaar', 0, 0, 82, 66);
+      ctx.fillStyle = '#FDE68A';
+      ctx.font = '600 10px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🏪 京城平準市集', 0, 38);
+      ctx.restore();
+
+      const barX = s.campfireX - 185;
+      const barY = s.campfireY - 95;
+      ctx.save();
+      ctx.translate(barX, barY);
+      assetManager.draw(ctx, 'barracks', 0, 0, 86, 68);
+      ctx.fillStyle = '#FCA5A5';
+      ctx.font = '600 10px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`⚔️ 兵營 (${feudal?.order.armyCount ?? 0}軍)`, 0, 38);
+      ctx.restore();
+
+      // Living Merchants at Market Bazaar
+      for (let m = 0; m < 2; m++) {
+        const mx = mktX - 24 + m * 48 + Math.sin(timeSec * 1.1 + m * 2) * 10;
+        const my = mktY + 18 + Math.cos(timeSec * 1.4 + m) * 4;
+        ctx.save();
+        ctx.translate(mx, my);
+        assetManager.draw(ctx, 'merchant', 0, 0, 30, 34);
+        ctx.restore();
+      }
+
+      // Living Soldiers drilling & patrolling around Barracks
+      const patrolCount = Math.min(3, Math.max(1, feudal?.order.armyCount ?? 2));
+      for (let sd = 0; sd < patrolCount; sd++) {
+        const ang = timeSec * 0.7 + sd * 2.1;
+        const sx = barX + Math.cos(ang) * 48;
+        const sy = barY + 18 + Math.sin(ang) * 20;
+        ctx.save();
+        ctx.translate(sx, sy);
+        assetManager.draw(ctx, 'soldier', 0, Math.abs(Math.sin(timeSec * 6 + sd)) * -2, 30, 34);
+        ctx.restore();
+      }
+
+      // Living Civilians strolling along capital streets
+      const civCount = Math.min(4, Math.max(2, feudal?.housing?.commonerCount ?? 2));
+      for (let cv = 0; cv < civCount; cv++) {
+        const t = timeSec * 0.35 + cv * 1.6;
+        const cx = s.campfireX + Math.cos(t) * (70 + cv * 22);
+        const cy = s.campfireY + 25 + Math.sin(t * 0.9) * (42 + cv * 12);
+        ctx.save();
+        ctx.translate(cx, cy);
+        assetManager.draw(ctx, 'civilian', 0, Math.abs(Math.sin(timeSec * 5 + cv)) * -2, 28, 32);
+        ctx.restore();
+      }
+    }
+
+    // Feudal Farmlands & Livestock Ranches (SVG sprites + Living Farmers)
+    if (feudal?.farming) {
+      const farm = feudal.farming;
+      const baseFx = s.campfireX - 240;
+      const baseFy = s.campfireY + 150;
+      const plotCount = Math.min(6, farm.farmlandCount);
+      for (let i = 0; i < plotCount; i++) {
+        const px = baseFx + (i % 3) * 68;
+        const py = baseFy + Math.floor(i / 3) * 52;
+        ctx.save();
+        ctx.translate(px, py);
+        const drawn = assetManager.draw(ctx, 'farmland', 0, 0, 62, 46);
+        if (!drawn) {
+          ctx.fillStyle = '#5C4024';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.8;
+          ctx.fillRect(-26, -16, 52, 32);
+          ctx.strokeRect(-26, -16, 52, 32);
+        }
+        ctx.restore();
+      }
+      // Living Farmers tending fields
+      if (island.civilization.era === 'feudal' && plotCount > 0) {
+        for (let f = 0; f < Math.min(3, plotCount); f++) {
+          const fx = baseFx + (f % 3) * 68 + Math.sin(timeSec * 1.3 + f) * 14;
+          const fy = baseFy + Math.floor(f / 3) * 52 + 8 + Math.cos(timeSec * 1.8 + f) * 4;
+          ctx.save();
+          ctx.translate(fx, fy);
+          assetManager.draw(ctx, 'farmer', 0, Math.sin(timeSec * 4 + f) * 1.5, 28, 32);
+          ctx.restore();
+        }
+      }
+      if (plotCount > 0) {
+        ctx.save();
+        ctx.fillStyle = '#BEF264';
+        ctx.font = '600 10px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`🌾 領地農田 Lv.${farm.farmlandLevel} (×${farm.farmlandCount})`, baseFx + 68, baseFy + Math.ceil(plotCount / 3) * 52 + 12);
+        ctx.restore();
+      }
+
+      // Livestock pens (Pigs, Chickens, Cattle) using SVG sprites
+      const pens: Array<{ assetId: 'pig_farm' | 'chicken_coop' | null; icon: string; label: string; count: number; color: string }> = [
+        { assetId: 'pig_farm' as const, icon: '🐷', label: `豬場×${farm.pigFarmCount}`, count: farm.pigFarmCount, color: '#F9A8D4' },
+        { assetId: 'chicken_coop' as const, icon: '🐔', label: `雞舍×${farm.chickenFarmCount}`, count: farm.chickenFarmCount, color: '#FDE047' },
+        { assetId: null, icon: '🐂', label: `牛牧×${farm.cattleRanchCount}`, count: farm.cattleRanchCount, color: '#D9C7A3' },
+      ].filter((p) => p.count > 0);
+      pens.forEach((pen, idx) => {
+        const px = baseFx + 225 + idx * 78;
+        const py = baseFy + 12;
+        ctx.save();
+        ctx.translate(px, py);
+        const drawn = pen.assetId ? assetManager.draw(ctx, pen.assetId, 0, 0, 62, 50) : false;
+        if (!drawn) {
+          ctx.fillStyle = '#6B4E31';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2;
+          ctx.fillRect(-26, -18, 52, 34);
+          ctx.strokeRect(-26, -18, 52, 34);
+          ctx.font = '18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(pen.icon, 0, -1);
+        }
+        ctx.fillStyle = pen.color;
+        ctx.font = '600 10px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(pen.label, 0, 32);
+        ctx.restore();
+      });
+    }
+
+    // Feudal Cities across the expanded world (SVG mansion + walls + houses)
+    for (const city of feudal?.cities ?? []) {
+      ctx.save();
+      ctx.translate(city.x, city.y);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(0, 32, 68 + city.level * 10, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = city.level >= 3 ? '#F6C445' : '#CBD5E1';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(-62, -38, 124, 76);
+
+      assetManager.draw(ctx, 'official_mansion', 0, -8, 66, 56);
+      assetManager.draw(ctx, 'tiled_house', -42, 6, 38, 34);
+      assetManager.draw(ctx, 'tiled_house', 42, 6, 38, 34);
+      assetManager.draw(ctx, 'city_gate', 0, 32, 46, 32);
+
+      ctx.fillStyle = '#FDE047';
+      ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`🏙️ ${city.name} Lv.${city.level}`, 0, -52);
+      ctx.fillStyle = '#BAE6FD';
+      ctx.font = '600 10px "Noto Sans TC", sans-serif';
+      ctx.fillText(`人口 ${city.population} · 民宅×${city.commonerHouseCount} · 防禦+${city.defenseBonus}`, 0, 56);
+      ctx.restore();
+    }
+
+    // Military Fortresses (SVG sprite)
+    for (const fort of feudal?.fortresses ?? []) {
+      ctx.save();
+      ctx.translate(fort.x, fort.y);
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.beginPath();
+      ctx.ellipse(0, 22, 36 + fort.level * 5, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const drawn = assetManager.draw(ctx, 'fortress', 0, -4, 76, 68);
+      if (!drawn) {
+        const stoneCol = fort.level >= 3 ? '#64748B' : fort.level === 2 ? '#78716C' : '#857766';
+        ctx.fillStyle = stoneCol;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
+        ctx.fillRect(-24, -22, 48, 38);
+        ctx.strokeRect(-24, -22, 48, 38);
+      }
+
+      ctx.fillStyle = '#FCA5A5';
+      ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`🏯 ${fort.name} Lv.${fort.level} (防+${fort.defenseBonus})`, 0, 36);
+      ctx.restore();
+    }
+
+    // Moving Trade Caravans along inter-city routes
+    for (const cv of feudal?.caravans ?? []) {
+      const targetCity = (feudal?.cities ?? []).find((c) => c.id === cv.toCityId);
+      if (!targetCity) continue;
+      const pct = Math.max(0, Math.min(1, cv.progress / 100));
+      const x = s.campfireX + (targetCity.x - s.campfireX) * pct;
+      const y = s.campfireY + (targetCity.y - s.campfireY) * pct;
+      ctx.save();
+      ctx.translate(x, y);
+      assetManager.draw(ctx, 'merchant', 0, -4, 28, 32);
+      ctx.fillStyle = 'rgba(20,16,14,0.82)';
+      ctx.fillRect(-34, -30, 68, 15);
+      ctx.fillStyle = '#FDE047';
+      ctx.font = 'bold 9px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`🐪 商隊 ${Math.round(cv.progress)}%`, 0, -19);
+      ctx.restore();
+    }
   }
 
   private getResourceSprite(key: string): HTMLCanvasElement | null {
@@ -1765,6 +2469,22 @@ export class IslandRenderer {
       ctx.beginPath();
       ctx.arc(0, 0, 28 + Math.sin(timeSec * 6) * 2, 0, Math.PI * 2);
       ctx.stroke();
+
+      ctx.save();
+      const badgeY = -38 + Math.sin(timeSec * 6) * 2;
+      ctx.fillStyle = 'rgba(20, 16, 14, 0.9)';
+      ctx.strokeStyle = '#F6C445';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-18, badgeY - 9, 36, 18, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FDE047';
+      ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('[E]', 0, badgeY);
+      ctx.restore();
     }
 
     if (node.amount <= 0) {
@@ -2049,6 +2769,38 @@ export class IslandRenderer {
       ctx.beginPath();
       ctx.arc(11, -3, 2, 0, Math.PI * 2);
       ctx.fill();
+    } else if (e.kind === 'bandit') {
+      // Mountain Bandit Raider (night threat outside city walls)
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      ctx.beginPath();
+      ctx.ellipse(0, 12, 14, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7F1D1D';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-8, -8, 16, 18, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#E8CFB2';
+      ctx.beginPath();
+      ctx.arc(0, -13, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Red bandit headband
+      ctx.fillStyle = '#DC2626';
+      ctx.fillRect(-7, -17, 14, 4);
+      // Curved blade
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(8, 2);
+      ctx.lineTo(18, -11 + scuttle * 0.4);
+      ctx.stroke();
+      ctx.fillStyle = '#FCA5A5';
+      ctx.font = 'bold 9px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('山賊', 0, -24);
     } else {
       // Coastal Sand Crab
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
@@ -2096,7 +2848,8 @@ export class IslandRenderer {
     timeSec: number,
     isLocal: boolean,
     isHighlighted: boolean,
-    allPlayers: Record<string, Player>
+    allPlayers: Record<string, Player>,
+    island?: IslandState
   ) {
     const prev = this.lastPositions.get(p.id) || { x: p.x, y: p.y };
     const movedDist = distanceBetween(prev.x, prev.y, p.x, p.y);
@@ -2108,6 +2861,36 @@ export class IslandRenderer {
     const bob = isMoving ? Math.abs(Math.sin(totalWalk * 0.14)) * 4 : Math.sin(timeSec * 2.2) * 1;
     const isBaby = p.role === 'baby';
     const scale = isBaby ? 0.72 : 1;
+    const isFeudalEmperor = Boolean(island && island.civilization.era === 'feudal' && !isBaby);
+
+    // Draw 2–4 Emperor Royal Guard Escorts visibly flanking & walking beside the Emperor
+    if (isFeudalEmperor && p.alive && island) {
+      const guardCount = computeRoyalGuardEscortCount(island);
+      const offsets: Array<{ ox: number; oy: number }> = [
+        { ox: -34, oy: 10 },
+        { ox: 34, oy: 10 },
+        { ox: -22, oy: 28 },
+        { ox: 22, oy: 28 },
+      ];
+      for (let g = 0; g < guardCount; g++) {
+        const off = offsets[g];
+        const gBob = isMoving ? Math.abs(Math.sin(totalWalk * 0.14 + g * 1.4)) * 3.5 : Math.sin(timeSec * 2.8 + g) * 1;
+        ctx.save();
+        ctx.translate(p.x + off.ox, p.y + off.oy - gBob);
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 10, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const drawn = assetManager.draw(ctx, 'royal_guard', 0, -4, 34, 40);
+        if (!drawn) {
+          ctx.fillStyle = '#B91C1C';
+          ctx.fillRect(-7, -10, 14, 18);
+          ctx.fillStyle = '#FACC15';
+          ctx.fillRect(-6, -18, 12, 8);
+        }
+        ctx.restore();
+      }
+    }
 
     if (p.spouseId && p.id < p.spouseId && allPlayers[p.spouseId]) {
       const spouse = allPlayers[p.spouseId];
@@ -2208,7 +2991,37 @@ export class IslandRenderer {
     ctx.scale(scale, scale);
     ctx.translate(0, (p.isSailing ? -8 : 0) - bob);
 
-    // Don't Starve style Gothic tunic & collar
+    if (isFeudalEmperor) {
+      // Golden Imperial Halo under the Emperor
+      const haloGrad = ctx.createRadialGradient(0, 6, 4, 0, 6, 26);
+      haloGrad.addColorStop(0, 'rgba(250, 204, 21, 0.35)');
+      haloGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = haloGrad;
+      ctx.beginPath();
+      ctx.arc(0, 6, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      const drawn = assetManager.draw(ctx, 'emperor', 0, -6, 46, 54);
+      if (drawn) {
+        ctx.restore();
+        // Skip procedural Wilson head/body drawing
+        ctx.save();
+        ctx.translate(0, 18);
+        ctx.fillStyle = 'rgba(20,16,14,0.78)';
+        const label = `${p.name}（御駕）`;
+        ctx.font = 'bold 10px "Noto Sans TC", sans-serif';
+        const lw = this.measureCached(ctx, label);
+        ctx.fillRect(-lw / 2 - 5, -42, lw + 10, 15);
+        ctx.fillStyle = '#FDE047';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, 0, -31);
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+    }
+
+    // Don't Starve style Gothic tunic & collar (Primitive era Wilson look)
     const bodyColor = isBaby
       ? p.gender === 'female'
         ? '#E996B2'

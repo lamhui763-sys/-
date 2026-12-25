@@ -5,6 +5,7 @@ import {
   CRAFT_ITEM_GUIDES,
   SLAVE_WORKFLOW_DEFINITIONS,
 } from '../shared/rules';
+import { computeTalentBonuses } from '../shared/talent';
 import type { IslandState, SlaveWorkflowId } from '../shared/types';
 
 interface SlaveOverseerWidgetProps {
@@ -20,7 +21,9 @@ export const SlaveOverseerWidget: React.FC<SlaveOverseerWidgetProps> = ({
   onSetSlaveWorkflow,
   onOpenSlaveCamp,
 }) => {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : true
+  );
   const [loadingAi, setLoadingAi] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [localAdvice, setLocalAdvice] = useState<string | null>(null);
@@ -32,13 +35,15 @@ export const SlaveOverseerWidget: React.FC<SlaveOverseerWidgetProps> = ({
   const focusResource = island.civilization.aiFocusResource ?? 'all';
   const activeTask = island.civilization.activeSlaveTask;
   const hasOfficer = Boolean(island.civilization.officerId);
+  const talentBonuses = computeTalentBonuses(island.civilization.talentMarket);
   const efficiency = computeSlaveEfficiency(
     slaves,
     activeTask,
     island.environment.season,
     hasOfficer,
     seniorOverseers,
-    focusResource
+    focusResource,
+    talentBonuses
   );
   const analysis = analyzeIslandShortages(island);
 
@@ -54,6 +59,7 @@ export const SlaveOverseerWidget: React.FC<SlaveOverseerWidgetProps> = ({
       const data = (await res.json()) as {
         advice?: string;
         error?: string;
+        notice?: string;
       };
       if (!res.ok) {
         setAiError(data.error || '無法取得 AI 督導分析，請檢查金鑰設定。');
@@ -67,14 +73,9 @@ export const SlaveOverseerWidget: React.FC<SlaveOverseerWidgetProps> = ({
     }
   };
 
-  // Automatically trigger AI shortage analysis when slaves are owned and state materially changes
+  // Only keep signature ref synced for manual AI diagnostic trigger; rely on deterministic server summary by default
   useEffect(() => {
-    if (slaves <= 0) return;
-    const sig = `${island.id}:${slaves}:${activeTask}:${island.day}`;
-    if (lastFetchedSigRef.current === sig) return;
-    lastFetchedSigRef.current = sig;
-    void fetchAiAdvisor();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    lastFetchedSigRef.current = `${island.id}:${slaves}:${activeTask}:${island.day}`;
   }, [island.id, slaves, activeTask, island.day]);
 
   if (slaves <= 0 || hiddenByDrawer) return null;
@@ -92,7 +93,7 @@ export const SlaveOverseerWidget: React.FC<SlaveOverseerWidgetProps> = ({
     <aside
       aria-label="奴隸督導官 AI 提示視窗"
       data-testid="slave-overseer-widget"
-      className="fixed right-3 md:right-4 top-[148px] md:top-[168px] z-20 pointer-events-auto"
+      className="hidden md:block fixed right-4 top-[178px] z-20 pointer-events-auto"
     >
       {collapsed ? (
         <button
@@ -152,6 +153,14 @@ export const SlaveOverseerWidget: React.FC<SlaveOverseerWidgetProps> = ({
               )}
             </div>
             <div className="text-[11px] font-mono-num text-[#EFE3C8]">{efficiency.headline}</div>
+            <div className="text-[10px] text-[#C4B28F] leading-snug pt-0.5">
+              {SLAVE_WORKFLOW_DEFINITIONS[activeTask].description}
+            </div>
+            {efficiency.talentBonusNote && (
+              <div className="text-[10px] text-[#86EFAC] pt-0.5">
+                🧑‍💼 主管疊加：{efficiency.talentBonusNote}
+              </div>
+            )}
           </div>
 
           {/* Island Resource Shortages */}
@@ -190,7 +199,7 @@ export const SlaveOverseerWidget: React.FC<SlaveOverseerWidgetProps> = ({
               <div
                 data-testid="widget-latest-slave-log"
                 className={`rounded-lg px-2.5 py-1.5 border text-[10px] space-y-0.5 ${
-                  latestLog.status === 'stall' || latestLog.stallReason
+                  latestLog.status === 'stall'
                     ? 'bg-[#2C1416] border-[#F87171]/40 text-[#FECACA]'
                     : 'bg-[#121D16] border-[#52B788]/35 text-[#BBF7D0]'
                 }`}
@@ -200,10 +209,10 @@ export const SlaveOverseerWidget: React.FC<SlaveOverseerWidgetProps> = ({
                 </div>
                 {gainItems.length > 0 && (
                   <div className="font-mono-num text-[#F6C445]">
-                    最近入庫：{gainItems.join(' · ')}（同時配發背包）
+                    最近入庫：{gainItems.join(' · ')}（一半背包・一半國庫）
                   </div>
                 )}
-                {latestLog.stallReason && (
+                {latestLog.status === 'stall' && latestLog.stallReason && (
                   <div className="text-[#FCA5A5] leading-snug">⚠️ {latestLog.stallReason}</div>
                 )}
               </div>
